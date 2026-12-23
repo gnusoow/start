@@ -2,86 +2,72 @@ import { REGIONS, validateModel, optimizeNetwork } from './network-engine.js';
 import { LAND } from './land.js';
 import { VALUE_PRESETS, FUEL_PRESETS } from './network-economics.js';
 import { flowParts } from './network-flow-view.js';
-import { ANNUAL_DEMAND, rankRegions, dispatchPriority } from './network-priority.js';
+import { CONSTRAINT_TARGETS, CONSTRAINT_GROUPS, makeConstraintScreen, screenScenario } from './network-congestion.js';
 
 const $=id=>document.getElementById(id);
 const fmt=(n,d=1)=>Number.isFinite(n)?n.toLocaleString('ko-KR',{maximumFractionDigits:d}):'—';
 const mw=n=>fmt(n)+' MW';
 const money=n=>Math.abs(n)>=1e8?fmt(n/1e8,2)+' 억 원':fmt(n,0)+' 원';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const defaults={surplus:2500,congestion:20,d0:0,d1:0,d2:0,d3:0,hours:4,capShare:100,demandWeight:65,price:123.65,premium:0,cost:0,variableOM:0,fee:0,fixed:0,tarGen:1.92,tarCap:2.44,tarOther:1.42};
-let model=null,result=null,overrides={},selected=-1,enabled=true,page=0,filtered=[],frame=0,scheduled=0;
-let priority=[],focusIndex=0;
+const defaults={surplus:2500,congestion:20,hours:4,overloadTolerance:0,price:123.65,premium:0,cost:0,variableOM:0,fee:0,fixed:0,tarGen:1.92,tarCap:2.44,tarOther:1.42};
+let model=null,screen=null,result=null,overrides={},selected=-1,enabled=true,page=0,filtered=[],frame=0,scheduled=0;
+let focusIndex=0;
 let zoom=1,panX=0,panY=0,drag=null,view=null,baseCanvas=document.createElement('canvas'),particles=[],visuals=[];
 const flowColors={metro:'#e22d42',other:'#008c9a',total:'#28799a'};
 const canvas=$('map'),ctx=canvas.getContext('2d');
 const read=id=>{const v=Number($(id).value);return Number.isFinite(v)?Math.max(0,v):0;};
 function scenario(){return {surplus:read('surplus'),congestion:read('congestion'),
-  demands:REGIONS.map((_,i)=>read('d'+i)),hours:read('hours'),price:read('price'),
-  priorityWeights:REGIONS.map((_,i)=>priority.find(p=>p.index===i)?.score??0),
-  priorityValue:$('priorityOn').checked?read('priorityValue'):0,
+  ...screenScenario(screen,CONSTRAINT_TARGETS.map((_,i)=>({active:$('bind'+i).checked,mw:read('need'+i)})),
+    CONSTRAINT_GROUPS.map((_,i)=>read('room'+i))),
+  hours:read('hours'),price:read('price'),overloadTolerance:read('overloadTolerance'),
   premium:read('premium'),cost:read('cost')+read('variableOM'),fee:read('fee'),fixed:read('fixed'),
   peak:$('peak').checked,tariffOn:$('tariffOn').checked,tarGen:read('tarGen'),
   tarCap:read('tarCap'),tarOther:read('tarOther')};}
 function row(label,value,total=false){return '<div class="result-row'+(total?' total':'')+'"><span>'+esc(label)+'</span><b>'+esc(value)+'</b></div>';}
 function schedule(){if(!scheduled)scheduled=requestAnimationFrame(()=>{scheduled=0;calculate();});}
-function priorityOptions(){
-  const year=Number($('eventYear').value), valid=Number.isInteger(year)&&year>=1900&&year<=2100;
-  return {weight:read('demandWeight')/100,
-    useObserved:$('useObserved').checked&&valid&&!!$('eventSource').value.trim(),
-    days:valid?(new Date(year,1,29).getMonth()===1?366:365):365,
-    counts:REGIONS.map((_,i)=>{const v=$('event'+i).value;return v===''?NaN:Number(v);})};
-}
-$('priority-rows').innerHTML=REGIONS.map((r,i)=>'<tr id="priority-row'+i+'"><td>'+r+
-  '</td><td id="annual'+i+'"></td><td id="gap'+i+'"></td><td id="stress'+i+'"></td><td><input class="event-input" id="event'+i+
-  '" type="number" min="0" max="366" step="1" placeholder="일" aria-label="'+r+' 혼잡 발생일"></td><td id="score'+i+'"></td><td id="arrival'+i+'"></td></tr>').join('');
-function renderPriority(){
-  const opts=priorityOptions();
-  REGIONS.forEach((r,i)=>{
-    const p=priority.find(x=>x.index===i), s=model.regionalStress?.[r];
-    $('priority-row'+i).classList.toggle('priority-active',i===focusIndex);
-    $('annual'+i).textContent=fmt(ANNUAL_DEMAND[r],1);
-    $('gap'+i).textContent=fmt(p?.importProxy??0,1);
-    $('stress'+i).textContent=s?.lines?fmt(100*s.high/s.lines)+'%':'자료 없음';
-    $('score'+i).textContent=p?(priority.indexOf(p)+1)+'위 · '+fmt(100*p.score)+'점':'제외';
-    $('arrival'+i).textContent=mw(result.delivered[i]);
-    $('event'+i).disabled=!$('useObserved').checked;
-    $('event'+i).max=opts.days;
+$('constraint-inputs').innerHTML=CONSTRAINT_TARGETS.map((t,i)=>
+  '<div class="constraint-row"><label class="check"><input id="bind'+i+'" type="checkbox" '+
+  (i===0?'checked ':'')+(t.group<0?'disabled ':'')+'> '+esc(t.label)+' · '+esc(t.evidence)+'</label>'+
+  (t.group>=0?'<label>대체 대상 상한 가정 (MW)<input id="need'+i+'" type="number" min="0" step="any" value="2500"></label>':
+  '<input id="need'+i+'" type="hidden" value="0">')+'</div>').join('');
+$('corridor-inputs').innerHTML=CONSTRAINT_GROUPS.map((g,i)=>
+  '<label>'+esc(g.label)+' · 추가 유입·유출 허용 (MW)<input id="room'+i+'" type="number" min="0" step="any" value="1000"></label>').join('');
+function renderConstraints(){
+  $('constraint-results').innerHTML=CONSTRAINT_TARGETS.map((t,i)=>
+    '<tr><td>'+esc(t.label)+'</td><td>'+esc(t.evidence)+'</td><td>'+
+    (!screen?'자료 재생성 필요':fmt(screen.loadMW[i],1)+' / '+fmt(screen.downMW[i],1))+
+    '</td><td>'+($('bind'+i).checked&&t.group>=0?
+      (screen?.downMW[i]===0?'감발 여지 없음':'시나리오 활성'):'배분 제외')+
+    '</td><td>'+mw(result.delivered[i])+'</td></tr>').join('');
+  $('corridor-results').innerHTML=CONSTRAINT_GROUPS.map((g,i)=>{
+    const c=screen?.groups[i],change=c?c.coefficients.reduce((v,h,j)=>v+h*result.delivered[j],0):0;
+    return '<tr><td>'+esc(g.label)+'</td><td>'+(c?fmt(c.lines,0):'—')+'</td><td>'+
+      (c?fmt(c.baseline,1):'—')+'</td><td>'+fmt(change,2)+'</td><td>'+mw(read('room'+i))+'</td></tr>';
+  }).join('');
+  const blocked=model.edges.filter(e=>Math.abs(e[9])>e[7]+1e-6&&e[7]>0);
+  $('limit-note').textContent='기준 조류가 정격을 넘는 모델 설비 '+fmt(blocked.length,0)+'개. '+
+    (result.totalDelivered<1e-6?'현재 조건에서 경제성·선로·구간 제약을 만족하는 배분을 찾지 못했습니다. ':'')+
+    (read('overloadTolerance')>0?'정격 초과 설비에 민감도 허용치를 적용 중입니다. 실제 운전 한도가 아닙니다.':
+    '기준 초과 설비는 더 악화할 수 없습니다. 허용률을 바꾸면 가정에 따른 민감도를 비교할 수 있습니다.');
+  const s=scenario(), blockers=[];
+  s.demands.forEach((cap,j)=>{
+    if(cap<=0)return;
+    const i=model.edges.findIndex((e,k)=>Math.abs(e[9])>e[7]+1e-6&&
+      (e[9]>=0?e[10+j]:-e[10+j])>1e-9&&result.limits[k]-Math.abs(e[9])<1e-8);
+    if(i>=0)blockers.push(CONSTRAINT_TARGETS[j].label+' 단독 배분 시 '+model.edges[i][3]+'의 기준 초과를 악화시킵니다.');
   });
-  const observed=priority[0]?.observed;
-  $('priority-note').textContent=(observed?'입력한 발생일 / 해당 연도 일수':'시험계통 기준 이용률 80% 이상 선로 비율')+
-    '을 혼잡 지표로 사용합니다. '+($('useObserved').checked&&!observed?'모든 대상 권역의 발생일과 출처를 입력해야 발생일을 사용합니다. ':'')+
-    '수요 지표는 판매량과 연간 순수입 대용값의 정규화 평균입니다. '+
-    '점수 = 수요 비중 × 수요 지표 + 혼잡 비중 × 혼잡 지표. '+
-    '수요 비중 '+fmt(opts.weight*100,0)+'%. 가중치를 켜면 점수가 배분에 반영됩니다.';
-}
-function applyCaps(){
-  const auto=$('capMode').value==='data', share=read('capShare');
-  $('v-capShare').textContent=fmt(share,0)+'%';
-  $('capShare').disabled=!auto;
-  REGIONS.forEach((r,i)=>{
-    $('d'+i).disabled=auto;
-    if(auto)$('d'+i).value=model?.regionalDownward?.[r]?
-      Math.floor(model.regionalDownward[r].capMW*share/100*10+1e-8)/10:0;
-  });
+  $('limit-note').textContent+=' '+blockers.join(' ');
 }
 function renderMethod(){
   if(!model||!result)return;
   $('method-model').textContent='현재 계통 · '+fmt(model.buses.length,0)+' 모선 · '+
     fmt(model.edges.filter(e=>e[2]===0).length,0)+' AC 선로 · '+fmt(model.sourceHeadroom,2)+
     ' MW 호남 태양광·풍력 정격 여유 · '+fmt(model.frequency,0)+' Hz';
-  $('method-caps').innerHTML=REGIONS.map((r,i)=>{
-    const c=model.regionalDownward[r];
-    return '<tr><td>'+esc(r)+'</td><td>'+fmt(c.matched,0)+' / '+fmt(c.eligible,0)+
-      '</td><td>'+fmt(c.loadMW,3)+'</td><td>'+fmt(c.downMW,3)+'</td><td>'+fmt(c.capMW,3)+
-      '</td><td>'+fmt(read('d'+i),3)+'</td></tr>';
-  }).join('');
   const s=scenario(), pairs=[
     ['잉여전력',mw(s.surplus)],['여유용량 제한',fmt(s.congestion)+'%'],
-    ['한도 방식',$('capMode').value==='data'?'자료 기반 · '+fmt(read('capShare'),0)+'%':'직접 입력'],
-    ['배분 방식',s.priorityValue>0?'전체 권역 가중 목적값 최대화':'전체 권역 순편익 최대화'],
-    ['우선점수 환산값',fmt(s.priorityValue,2)+' 원/kWh'],['지도 표시 대상',REGIONS[focusIndex]],
-    ...REGIONS.map((r,i)=>[r+' 도달량',mw(result.delivered[i])]),
+    ['기준 초과 허용 민감도',fmt(s.overloadTolerance)+'%'],
+    ['배분 방식','선택된 수요측 제약 후보의 순편익 최대화'],['지도 표시 대상',CONSTRAINT_TARGETS[focusIndex].label],
+    ...CONSTRAINT_TARGETS.map((r,i)=>[r.label+' 도달량',mw(result.delivered[i])]),
     ['지속 시간',fmt(s.hours)+' h'],['공급 가치',fmt(s.price,2)+' 원/kWh'],
     ['수도권 추가 가치',s.peak?fmt(s.premium,2)+' 원/kWh':'미적용'],
     ['연료비 + 변동 운영비',fmt(read('cost'),2)+' + '+fmt(read('variableOM'),2)+' 원/kWh'],
@@ -117,16 +103,17 @@ $('price').addEventListener('input',()=>{$('valuePreset').value='custom';valueNo
 $('cost').addEventListener('input',()=>{$('fuelPreset').value='custom';});
 function calculate(){
   $('comparison').textContent='';
-  applyCaps();
   $('v-surplus').textContent=mw(read('surplus'));
   $('v-congestion').textContent=fmt(read('congestion'),0)+'%';
   $('tariff-fields').hidden=!$('tariffOn').checked;
+  $('sensitivity-warning').hidden=read('overloadTolerance')<=0;
   if(!model)return;
   try {
-    const opts=priorityOptions();priority=rankRegions(REGIONS,model.regionalStress,opts);
     const s=scenario();
-    const dispatch=dispatchPriority(model,s,overrides,priority,$('dispatchFocus').value,optimizeNetwork);
-    result=dispatch.result;focusIndex=dispatch.focusIndex;
+    result=optimizeNetwork(model,s,overrides);
+    const requested=Number($('dispatchFocus').value);
+    focusIndex=Number.isInteger(requested)&&requested>=0&&requested<4?requested:
+      result.delivered.indexOf(Math.max(...result.delivered));
   } catch(e){$('status').textContent=e.message;return;}
   const s=scenario();
   $('m-surplus').textContent=mw(result.curtailed);
@@ -135,22 +122,20 @@ function calculate(){
   $('m-waste').textContent=mw(result.waste);
   $('m-net').textContent=money(result.net);
   $('m-hours').textContent=fmt(s.hours)+'시간 기준';
-  $('dest-results').innerHTML='<h3>수요지 전달량</h3>'+REGIONS.map((r,i)=>
-    row(r,mw(result.delivered[i]))+'<div class="bar"><i style="width:'+Math.min(100,100*result.delivered[i]/Math.max(1,s.demands[i]))+'%"></i></div>').join('');
+  $('dest-results').innerHTML='<h3>수요지 대체 공급량</h3>'+CONSTRAINT_TARGETS.map((r,i)=>
+    row(r.label,mw(result.delivered[i]))+'<div class="bar"><i style="width:'+Math.min(100,100*result.delivered[i]/Math.max(1,s.demands[i]))+'%"></i></div>').join('');
   $('cost-results').innerHTML='<h3>가치와 비용</h3>'+row('공급 가치',money(result.value))+
     row('추가 발전비',money(result.generation))+row('선로 이용비',money(result.transit))+
-    row('별도 이용요금',money(result.tariff))+row('고정비',money(result.fixed))+row('추정 순편익',money(result.net),true)+
-    row('우선점수 환산액 · 가정',money(result.priorityBonus))+row('가중 목적값 · 환산',money(result.objective),true);
+    row('별도 이용요금',money(result.tariff))+row('고정비',money(result.fixed))+row('추정 순편익',money(result.net),true);
   $('balance').textContent='전력 수지 · 투입 '+mw(result.source)+' = 도달 '+mw(result.totalDelivered)+
     ' + 추가 선로 손실 '+mw(result.lineLoss)+' + 추가 변압기 손실 '+mw(result.trafoLoss)+
     '. 손실은 기준 대비 증감이며 음수는 기존 손실 감소를 뜻합니다. 잉여전력 중 투입하지 않은 양은 최종 미활용량입니다.';
   $('map-surplus').textContent=mw(result.curtailed);
   $('map-source').textContent='투입 '+mw(result.source)+' · 미활용 '+mw(result.waste);
-  $('v-demandWeight').textContent=fmt(read('demandWeight'),0)+'%';
-  $('map-dest-label').textContent=REGIONS[focusIndex]+' 구제 도달';
+  $('map-dest-label').textContent=CONSTRAINT_TARGETS[focusIndex].label+' 대체 공급';
   $('map-metro').textContent=mw(result.delivered[focusIndex]);
   $('map-metro-share').textContent='전체 도달 중 '+fmt(100*result.delivered[focusIndex]/Math.max(1e-9,result.totalDelivered))+'%';
-  renderPriority();
+  renderConstraints();
   refreshFlow();
   drawBase();updateDetailValues();renderTable();renderMethod();
 }
@@ -158,13 +143,16 @@ function setModel(m){
   validateModel(m);
   if(m.allocationBasis!=='thermal-down-v2'||!REGIONS.every(r=>m.regionalDownward?.[r]&&m.regionalStress?.[r]))
     throw Error('새 산정 방식으로 계통 JSON을 다시 생성하세요.');
-  model=m;result=null;overrides={};selected=-1;page=0;visuals=[];particles=[];
+  screen=makeConstraintScreen(m);model=screen?.model??m;result=null;overrides={};selected=-1;page=0;visuals=[];particles=[];
   $('surplus').max=Math.max(6000,Math.ceil(model.sourceHeadroom/50)*50);
-  $('status').textContent=fmt(model.buses.length,0)+' 모선 · '+fmt(model.edges.filter(e=>e[2]===0).length,0)+' AC 선로';
+  $('status').textContent=screen?fmt(model.buses.length,0)+' 모선 · '+fmt(model.edges.filter(e=>e[2]===0).length,0)+' AC 선로':'새 계통 파일 생성 필요';
   $('empty').hidden=true;resetView();filterLines();showDetail();calculate();
 }
 function point(b){
   return [view.cx+(b[4]-view.lon)*view.scale+panX,view.cy-(b[3]-view.lat)*view.scale*1.2+panY];
+}
+function targetBuses(i){
+  return model.buses.filter(b=>i===2?b[5]==='부산광역시':b[1]===REGIONS[i]);
 }
 function refreshFlow(){
   visuals=[];particles=[];
@@ -172,7 +160,7 @@ function refreshFlow(){
   const legend=$('flow-legend');
   const item=(color,label)=>'<span><i class="flow-swatch" style="background:'+color+'"></i>'+label+'</span>';
   legend.innerHTML=(mode==='total'?item(flowColors.total,'기준 포함 총조류'):'')+
-    item(flowColors.metro,REGIONS[focusIndex]+' 거래 기여')+
+    item(flowColors.metro,CONSTRAINT_TARGETS[focusIndex].label+' 거래 기여')+
     (mode==='incremental'?item(flowColors.other,'나머지 권역 거래 기여'):'')+
     item('#829194','미사용·표시 기준 미만')+'<span><i class="dash"></i>직류 연결</span>';
   $('flow-note').textContent=mode==='total'?
@@ -251,7 +239,7 @@ function drawBase(){
   }
   c.font='bold 12px system-ui';c.fillStyle='#204c43';c.strokeStyle='#dcebe7';c.lineWidth=3;
   for(const region of ['호남','수도권','충청','영남','강원','제주']){
-    if(result&&(region==='호남'||region===REGIONS[focusIndex]))continue;
+    if(result&&(region==='호남'||(focusIndex!==2&&region===REGIONS[focusIndex])))continue;
     const bs=model.buses.filter(b=>b[1]===region);if(!bs.length)continue;
     const pos=point([0,0,0,bs.reduce((a,b)=>a+b[3],0)/bs.length,bs.reduce((a,b)=>a+b[4],0)/bs.length]);
     c.strokeText(region,...pos);c.fillText(region,...pos);
@@ -259,9 +247,9 @@ function drawBase(){
   if(result){
     for(const [region,label,color,side] of [
       ['호남','호남권 잉여 '+mw(result.curtailed),'#236f73',-1],
-      [REGIONS[focusIndex],REGIONS[focusIndex]+' 구제 '+mw(result.delivered[focusIndex]),flowColors.metro,1]
+      [REGIONS[focusIndex],CONSTRAINT_TARGETS[focusIndex].label+' 대체 '+mw(result.delivered[focusIndex]),flowColors.metro,1]
     ]){
-      const bs=model.buses.filter(b=>b[1]===region);if(!bs.length)continue;
+      const bs=side===1?targetBuses(focusIndex):model.buses.filter(b=>b[1]===region);if(!bs.length)continue;
       const [x,y]=point([0,0,0,bs.reduce((a,b)=>a+b[3],0)/bs.length,bs.reduce((a,b)=>a+b[4],0)/bs.length]);
       if(x<0||x>w||y<0||y>h)continue;
       c.font='bold 12px system-ui';
@@ -331,7 +319,7 @@ function showDetail(){
 function updateDetailValues(){
   if(selected<0||!result||!$('detail-flow'))return;
   $('detail-flow').textContent='기준 '+mw(model.edges[selected][9])+' · 변경 '+mw(result.flows[selected])+
-    ' · 추가 '+mw(result.delta[selected])+' · '+REGIONS[focusIndex]+' 기여 '+mw(model.edges[selected][10+focusIndex]*result.delivered[focusIndex])+
+    ' · 추가 '+mw(result.delta[selected])+' · '+CONSTRAINT_TARGETS[focusIndex].label+' 기여 '+mw(model.edges[selected][10+focusIndex]*result.delivered[focusIndex])+
     ' · 정격 이용률 '+fmt(100*result.loading[selected])+'%';
   if($('line-limit-value'))$('line-limit-value').textContent=(overrides[selected]??read('congestion'))+'%';
   if($('line-limit'))$('line-limit').value=overrides[selected]??read('congestion');
@@ -358,15 +346,16 @@ function renderTable(){
 $('line-rows').onclick=e=>{const tr=e.target.closest('tr[data-i]');if(tr)select(Number(tr.dataset.i));};
 $('search').oninput=filterLines;
 $('prev').onclick=()=>{page--;renderTable();};$('next').onclick=()=>{page++;renderTable();};
-for(const id of [...Object.keys(defaults),'peak','tariffOn','capMode','dispatchFocus','priorityOn','priorityValue','useObserved','eventYear','eventSource',...REGIONS.map((_,i)=>'event'+i)])$(id).addEventListener('input',schedule);
+for(const id of [...Object.keys(defaults),'peak','tariffOn','dispatchFocus',
+  ...CONSTRAINT_TARGETS.flatMap((_,i)=>['bind'+i,'need'+i]),...CONSTRAINT_GROUPS.map((_,i)=>'room'+i)])$(id).addEventListener('input',schedule);
 $('flowMode').addEventListener('input',()=>{refreshFlow();drawBase();});
 $('flowThreshold').addEventListener('input',()=>{refreshFlow();drawBase();});
 $('reset-settings').onclick=()=>{
   for(const [id,v] of Object.entries(defaults))$(id).value=v;
   $('peak').checked=false;$('tariffOn').checked=true;
-  $('capMode').value='data';$('dispatchFocus').value='0';
-  $('priorityOn').checked=true;$('priorityValue').value=30;$('useObserved').checked=false;$('eventYear').value=2025;$('eventSource').value='';
-  REGIONS.forEach((_,i)=>$('event'+i).value='');
+  $('dispatchFocus').value='0';
+  CONSTRAINT_TARGETS.forEach((t,i)=>{$('bind'+i).checked=i===0;if(t.group>=0)$('need'+i).value=2500;});
+  CONSTRAINT_GROUPS.forEach((_,i)=>$('room'+i).value=1000);
   $('flowMode').value='incremental';$('flowThreshold').value=5;refreshFlow();drawBase();
   $('valuePreset').value='peak16';$('fuelPreset').value='renewable';valueNote();
   overrides={};showDetail();schedule();
@@ -375,11 +364,12 @@ $('compare').onclick=()=>{
   if(!model){$('comparison').textContent='계통 파일을 먼저 여세요.';return;}
   const s=scenario();
   const rows=VALUE_PRESETS.filter(p=>p.value!==null).map(p=>{
-    const r=dispatchPriority(model,{...s,price:p.value},overrides,priority,$('dispatchFocus').value,optimizeNetwork).result;
+    const r=optimizeNetwork(model,{...s,price:p.value},overrides);
     return row(p.label+'원/kWh',mw(r.totalDelivered)+' · '+money(r.net));
   });
   $('comparison').innerHTML='<p>현재 발전비와 망 요금을 유지한 비교입니다. 회피 연료비와 SMP는 대안 가치 기준입니다.</p>'+rows.join('');
 };
+$('sensitivity-example').onclick=()=>{$('overloadTolerance').value=2;schedule();};
 $('file').onchange=async e=>{
   const f=e.target.files[0];if(!f)return;
   try{setModel(JSON.parse(await f.text()));}catch(err){$('status').textContent='파일 오류 · '+err.message;}
