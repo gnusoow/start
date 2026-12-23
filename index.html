@@ -135,6 +135,28 @@
       <p>구제 도달량은 이 대체 거래의 수요지 권역 배분량입니다. 실제 정전이나 미충족 수요의 측정값은 없습니다. 특정 선로로 전력을 강제 지정하는 기능도 없습니다.</p>
       <div id="method-model" class="notice">계통 파일을 열면 자료별 수치가 표시됩니다.</div>
     </section>
+    <section class="panel results"><h2>공개 자료로 본 수요와 병목</h2>
+      <p>2025년 연간 판매량과 발전량은 당시 17개 시도 기준입니다. 수도권은 서울·경기·인천, 충청은 대전·세종·충남·충북, 영남은 부산·대구·울산·경남·경북, 호남은 광주·전남·전북입니다. 발전량은 약 0.1 TWh 단위로 표시했습니다.</p>
+      <div class="table-wrap"><table class="method-table"><thead><tr><th>권역</th><th>판매 TWh</th><th>전국 비중</th><th>발전 TWh</th><th>발전 − 판매 TWh</th></tr></thead><tbody>
+        <tr><td>수도권</td><td>222.8</td><td>40.6%</td><td>135.0</td><td>−87.8</td></tr>
+        <tr><td>영남</td><td>148.1</td><td>26.9%</td><td>222.6</td><td>+74.5</td></tr>
+        <tr><td>충청</td><td>91.5</td><td>16.6%</td><td>116.4</td><td>+24.9</td></tr>
+        <tr><td>호남</td><td>64.4</td><td>11.7%</td><td>88.3</td><td>+23.8</td></tr>
+        <tr><td>강원</td><td>16.4</td><td>3.0%</td><td>28.8</td><td>+12.4</td></tr>
+        <tr><td>제주</td><td>6.2</td><td>1.1%</td><td>4.6</td><td>−1.7</td></tr>
+      </tbody></table></div>
+      <p>전국 판매량 549.4 TWh 대비 비중입니다. 발전과 판매의 차이에는 소내소비·송배전 손실 등이 섞이며 권역 내부 수급 차이와 시간대별 상황은 가려집니다. 음수는 정전이나 실제 미공급량을 뜻하지 않습니다.</p>
+      <h3>송전 제약과 접속 제약</h3>
+      <p><a href="https://www.ebn.co.kr/externalArticle/hanwhatotal/view.html?idxno=1726788" target="_blank" rel="noopener">나경원 의원실 자료를 인용한 보도</a>는 수도권 방향 주요 송전망의 혼잡 시간을 2024년 5,751시간, 2025년 4,864시간으로 보도했습니다. 보도된 연평균 5,256시간은 두 연도 수치의 단순평균 5,307.5시간과 달라 원자료 확인이 필요합니다. 연도별 비율은 각각 약 65.5%, 55.5%입니다. 다른 권역과 같은 기준으로 비교할 공개 시간자료는 확인하지 못했습니다.</p>
+      <p><a href="https://www.cbrekorea.com/press-releases/korea-data-center-investment" target="_blank" rel="noopener">CBRE 코리아</a>와 <a href="https://www.ai-dc.co.kr/research/2026-korea-data-center-development-permit-power-census" target="_blank" rel="noopener">상세 집계</a>에 따르면 2026년 3월 누적 수도권 데이터센터 기술검토 522건·33,592 MW 중 1차 공급불가는 279건·18,050 MW였습니다. 1차 공급가능은 243건·15,542 MW이며, 본심사 상정 24건 중 최종 공급가능은 10건·1,010 MW입니다. 전체 대비 1.9%는 기준일 누적 도달 비율입니다. 미상정 건이 모두 탈락한 것은 아닙니다.</p>
+      <h3>출력제어량과 지역 차이</h3>
+      <div class="table-wrap"><table class="method-table"><thead><tr><th>2025년 상반기 권역</th><th>추정 출력제어량 MWh</th></tr></thead><tbody>
+        <tr><td>호남</td><td>78,539</td></tr><tr><td>영남</td><td>58,782</td></tr><tr><td>충청</td><td>16,758</td></tr><tr><td>영동</td><td>10,254</td></tr><tr><td>수도권</td><td>44</td></tr>
+      </tbody></table></div>
+      <p><a href="https://www.motir.go.kr/attach/down/095a2dda9c864e1d90d751f7668a1117/61a63bb5d8d217cac1ed1ef6028dc0a9/9a9db098b587ee18b321c826f3707a49#page=4" target="_blank" rel="noopener">산업통상자원부 2025년 9월 자료</a>의 원전·태양광·풍력·기타연료 추정 제어량을 합산했습니다. 제주는 자료 범위에서 제외됩니다. 영동은 강원 전체와 경계가 다릅니다. 출력제어에는 전국 수급 불균형 등도 포함됩니다. 이 수치만으로 해당 권역의 송전 혼잡 횟수나 수요 부족량을 알 수 없습니다.</p>
+      <p>판매량은 수요 규모, 접속 심사는 신규 사업의 접속 제약, 출력제어는 감발 규모를 보여줍니다. 각 지표의 단위와 시점이 달라 서로 합산하지 않습니다. 실제 배분에는 같은 시간대의 부하·발전·선로 여유와 대체 발전비가 필요합니다.</p>
+      <p><a href="https://epsis.kpx.or.kr/epsisnew/selectEksaAscAsaChart.do?menuId=060405" target="_blank" rel="noopener">EPSIS 판매량</a> · <a href="https://epsis.kpx.or.kr/epsisnew/selectEkgeGepGbaChart.do?menuId=060104" target="_blank" rel="noopener">EPSIS 발전량</a> · <a href="https://koreafacts.org/%EC%A0%84%EB%A0%A5-%ED%8C%90%EB%A7%A4%EB%9F%89/" target="_blank" rel="noopener">시도별 판매량 확인표</a></p>
+    </section>
     <section class="panel results"><h2>수요지 우선순위 산정</h2>
       <p>2025년 EPSIS 시도별 판매량을 권역별로 합산했습니다. 수도권은 경기·서울·인천, 충청은 충남·충북·대전·세종, 영남은 경북·경남·울산·부산·대구입니다. 강원은 단독 권역입니다.</p>
       <pre>수도권 판매 = 222,798.827 GWh
