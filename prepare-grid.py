@@ -3,6 +3,7 @@ import csv
 import json
 import math
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -112,14 +113,26 @@ for i in range(n):
 refs = [next((i for i in part if i < len(bus_rows) and bus_rows[i]["type"] == "REF"), part[0])
         for part in components.values()]
 
+renewable_name = re.compile(r"태양광|풍력|solar|wind|photovoltaic|\bpv\b", re.I)
+thermal_name = re.compile(r"lng|가스|복합|석탄|화력|기력|유연탄", re.I)
+exclude_name = re.compile(r"원자력|원전|nuclear|한빛|한울|고리|새울|신한울|월성|태양|풍력|solar|wind|연료전지|수력|양수|바이오|조력|폐기물", re.I)
 headroom = np.zeros(len(bus_rows))
+down = {region: np.zeros(len(bus_rows)) for region in DEST}
+counts = {region: {"matched": 0, "eligible": 0} for region in DEST}
 for row in read("gen.csv"):
     if row.get("in_service", "1") == "1":
         i = ids[row["bus"]]
-        if buses[i][1] == "호남":
+        region, name = buses[i][1], row["name"]
+        if region == "호남" and renewable_name.search(name):
             headroom[i] += max(0, num(row["p_max_mw"]) - num(row["p_mw"]))
+        if region in down and thermal_name.search(name) and not exclude_name.search(name):
+            counts[region]["matched"] += 1
+            p, minimum = num(row["p_mw"]), num(row["p_min_mw"])
+            if minimum > 0 and p >= minimum:
+                counts[region]["eligible"] += 1
+                down[region][i] += p - minimum
 if headroom.sum() <= 0:
-    raise ValueError("No online Honam generator headroom")
+    raise ValueError("No named online Honam solar/wind headroom")
 loads = {region: np.zeros(len(bus_rows)) for region in DEST}
 for row in read("load.csv"):
     if row.get("in_service", "1") == "1":
@@ -130,9 +143,11 @@ for row in read("load.csv"):
                 num(row.get("const_i_p_mw")) + num(row.get("const_z_p_mw")))
 if any(v.sum() <= 0 for v in loads.values()):
     raise ValueError("A destination has no positive load")
+if any(v.sum() <= 0 for v in down.values()):
+    raise ValueError("A destination has no screened thermal downward headroom")
 rhs = np.zeros((n, len(DEST)))
 for j, region in enumerate(DEST):
-    rhs[:len(bus_rows), j] = headroom / headroom.sum() - loads[region] / loads[region].sum()
+    rhs[:len(bus_rows), j] = headroom / headroom.sum() - down[region] / down[region].sum()
 for part in components.values():
     if np.max(np.abs(rhs[part].sum(axis=0))) > 1e-8:
         raise ValueError("An incremental transfer crosses disconnected AC islands")
@@ -155,6 +170,10 @@ model = {
     "version": case.get("model_version", "unknown"), "baseMva": BASE,
     "frequency": num(case.get("freq_hz"), 60), "buses": buses, "edges": packed,
     "destinations": DEST, "sourceHeadroom": float(headroom.sum()),
+    "allocationBasis": "thermal-down-v1",
+    "regionalDownward": {k: {**counts[k], "downMW": float(down[k].sum()),
+        "loadMW": float(loads[k].sum()), "capMW": float(min(down[k].sum(), loads[k].sum()))}
+        for k in DEST},
     "regionalLoad": {k: float(v.sum()) for k, v in loads.items()},
     "virtualBuses": n - len(bus_rows), "residual": residual,
     "dcLines": dc_lines, "acIslands": len(components),
