@@ -42,14 +42,22 @@
             <label>지속 시간 (h)<input id="hours" type="number" min="0" step="0.5" value="4"></label>
           </div>
         </fieldset>
-        <fieldset><legend>가치와 비용</legend><div class="fields">
-          <label>공급 가치 (원/kWh)<input id="price" type="number" min="0" step="any" value="120.39"></label>
-          <label>수도권 피크 가산 (원/kWh)<input id="premium" type="number" min="0" step="any" value="30"></label>
-          <label>추가 발전비 (원/kWh)<input id="cost" type="number" min="0" step="any" value="20"></label>
-          <label>선로 이용비 (원/kWh·100km)<input id="fee" type="number" min="0" step="any" value="0.3"></label>
+        <fieldset><legend>가치와 비용</legend>
+          <label class="select-label">공급 가치 기준<select id="valuePreset"></select></label>
+          <small id="value-note"></small>
+          <div class="fields">
+          <label>공급 가치 (원/kWh)<input id="price" type="number" min="0" step="any" value="123.65"></label>
+          <label>수도권 추가 가치 (원/kWh)<input id="premium" type="number" min="0" step="any" value="0"></label>
+          </div>
+          <label class="check"><input id="peak" type="checkbox"> 별도 근거가 있는 수도권 추가 가치 적용</label>
+          <label class="select-label">발전원 연료비 기준<select id="fuelPreset"></select></label>
+          <div class="fields">
+          <label>발전 연료비 (원/kWh)<input id="cost" type="number" min="0" step="any" value="0"></label>
+          <label>변동 운영비 (원/kWh)<input id="variableOM" type="number" min="0" step="any" value="0"></label>
+          <label>추가 거리비 (원/kWh·100km)<input id="fee" type="number" min="0" step="any" value="0"></label>
           <label>고정비 (원)<input id="fixed" type="number" min="0" value="0"></label>
-          </div><label class="check"><input id="peak" type="checkbox" checked> 수도권 피크 가치 적용</label>
-          <label class="check"><input id="tariffOn" type="checkbox"> 별도 이용요금 적용</label>
+          </div><small>거리비는 계약상 추가 비용이 있을 때만 입력합니다.</small>
+          <label class="check"><input id="tariffOn" type="checkbox" checked> 한전 망 사용량 요금 사례 적용</label>
           <div class="fields" id="tariff-fields" hidden>
             <label>발전 측 (원/kWh)<input id="tarGen" type="number" min="0" step="any" value="1.92"></label>
             <label>수도권 (원/kWh)<input id="tarCap" type="number" min="0" step="any" value="2.44"></label>
@@ -62,6 +70,8 @@
     <section class="panel results"><div class="eyebrow">ECONOMICS</div><h2>권역별 전달과 비용</h2>
       <div class="result-grid"><div id="dest-results"></div><div id="cost-results"></div></div>
       <p id="balance" class="muted"></p>
+      <button id="compare">가치 시나리오 비교</button>
+      <div id="comparison" class="muted" aria-live="polite"></div>
     </section>
     <section class="panel results"><div class="panel-head"><div><div class="eyebrow">LINE REGISTER</div><h2>선로별 입력과 흐름</h2></div>
       <input id="search" type="search" placeholder="선로 또는 모선 검색" aria-label="선로 검색"></div>
@@ -76,7 +86,9 @@
         <p><b>발전·수요</b> · gen.csv의 운전 중 호남권 발전기 여유출력 비중과 load.csv의 권역별 유효부하 비중으로 주입·인출을 분배합니다. case.csv의 주파수와 버전을 사용합니다. 기준 각도는 bus.csv의 va_deg입니다.</p>
         <p><b>계산</b> · 100 MVA 기준을 가정한 선형 DC 조류와 PTDF를 사용합니다. 추가 손실은 R × (변경 조류² − 기준 조류²) / 100으로 계산합니다. 손실은 사후 보정하며 조류에 재주입하지 않습니다. 정격 MVA는 역률 1에서 MW 한도로 근사합니다.</p>
         <p><b>제약</b> · 기존 과부하는 악화시키지 않고, 혼잡도는 남은 여유용량을 줄입니다. HVDC 운전 변경, 전압·무효전력, 고장 시 안정도, 발전기 기동·램프 제약은 계산하지 않습니다. 권역 배분은 격자 탐색과 주변 재탐색의 근사해입니다.</p>
-        <p><b>경제성</b> · 공급 가치 120.39원/kWh는 2025년 7월 평균 SMP를 대용값으로 사용합니다. 선택 요금 1.92·2.44·1.42원/kWh는 2025년 논문 표 1의 비수도권 발전·수도권 수요·비수도권 수요 사용요금 사례입니다. 피크 가산 30, 발전비 20, 거리비 0.3은 가정값입니다. 선로 이용비는 추가 조류 절댓값 × 길이 / 100을 합산합니다. 요금은 계약과 중복 여부에 맞춰 조정하세요. <a href="https://journal.keei.re.kr/articles/xml/7Ayk/" target="_blank" rel="noopener">에너지경제연구 논문</a></p>
+        <p><b>공급 가치</b> · 기본 123.65원/kWh는 2025년 육지 16시 시간대 연평균 SMP입니다. 4시 87.26, 11시 126.12, 연평균 112.73원/kWh도 같은 통계에서 가져왔습니다. 수도권만의 가격이나 확정 피크 가격은 아닙니다. 별도 수도권 추가 가치는 기본 0원입니다. 회피 연료비 선택은 SMP 대신 해당 발전원 연료비만 가치로 사용합니다. <a href="https://new.kpx.or.kr/boardDownload.es?bid=0089&amp;list_no=77105&amp;seq=3#page=49" target="_blank" rel="noopener">전력거래소 2025 전력시장 통계 1-2-2</a></p>
+        <p><b>발전비</b> · 태양광·풍력의 연료비는 0으로 두었습니다. 원자력 6.40, 유연탄 66.89, LNG 120.57원/kWh는 2025년 9월 발전원별 연료비 사례입니다. 발전기별 증분비용과 다를 수 있습니다. 변동 운영비는 별도 입력하며 기본 0은 비용 미반영을 뜻합니다. <a href="https://kind.krx.co.kr/external/2025/11/24/000522/20251124001355/10002.htm" target="_blank" rel="noopener">연료비 표</a> · <a href="https://epsis.kpx.or.kr/epsisnew/selectEkmaFucUpfChart.do?menuId=040100" target="_blank" rel="noopener">전력거래소 연료비 통계</a></p>
+        <p><b>망 이용비</b> · 한전 요금표 사례의 비수도권 발전 1.92, 수도권 수요 2.44, 비수도권 수요 1.42원/kWh를 적용합니다. 기본요금은 계약전력과 월별 조건에 따라 별도 고정비로 입력하세요. 거리비는 추가 계약비용이 있을 때만 적용합니다. 사회적 비용 분석에서는 망 요금이 이전지출일 수 있습니다. <a href="https://cyber.kepco.co.kr/ckepco/front/jsp/CO/H/htmlView/COHAHP00901.jsp" target="_blank" rel="noopener">한전 송전이용요금표</a> · <a href="https://cyber.kepco.co.kr/ckepco/front/jsp/CY/H/C/CYHCHP00604.jsp" target="_blank" rel="noopener">이용규정</a></p>
         <p><b>참고</b> · <a href="https://psl.gist.ac.kr/psl/sub01_100933.do" target="_blank" rel="noopener">GIST 전력망 지도</a> · <a href="https://psl.gist.ac.kr/prog/bbsArticle/BBSMSTR_000000012527/list.do" target="_blank" rel="noopener">GIST 시험계통 자료</a> · <a href="https://arxiv.org/abs/2606.12791" target="_blank" rel="noopener">GIST Korea 시험계통 논문</a>. 100 MVA 기준은 제공된 case.csv에 명시되지 않아 동일 계열 문헌을 참고해 가정했습니다.</p>
         <p><b>파일 생성</b> · 저장소에서 NumPy 설치 후 <code>python prepare-grid.py CSV폴더 grid-model.json</code>을 실행하세요. 생성 파일을 위에서 열면 됩니다. 자료는 외부 서버로 전송하지 않습니다.</p>
       </div>
