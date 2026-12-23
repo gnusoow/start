@@ -31,6 +31,16 @@ test('an unchecked destination never receives a transfer',()=>{
   const c=makeConstraintScreen(fixture);
   assert.deepEqual(screenScenario(c,CONSTRAINT_TARGETS.map(()=>({active:false,mw:100})),[]).demands,[0,0,0,0]);
 });
+test('source alternatives use their own sensitivities and capacity',()=>{
+  const m={...fixture,edges:[[...fixture.edges[0],.1,.2,.3,.4]],
+    constraintScreen:{...fixture.constraintScreen,sourceModes:[
+      {label:'전체',headroomMW:1000},{label:'전남',headroomMW:50}]}};
+  const c=makeConstraintScreen(m,1);
+  assert.equal(c.sourceLabel,'전남');
+  assert.equal(c.model.sourceHeadroom,50);
+  assert.equal(c.model.edges[0][10],.1);
+  assert.equal(makeConstraintScreen(m,2),null);
+});
 test('local model respects group constraints and destination filtering',()=>{
   if(!fs.existsSync('grid-model.json'))return;
   const c=makeConstraintScreen(JSON.parse(fs.readFileSync('grid-model.json','utf8')));
