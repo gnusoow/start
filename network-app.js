@@ -11,7 +11,7 @@ const money=n=>Math.abs(n)>=1e8?fmt(n/1e8,2)+' 억 원':fmt(n,0)+' 원';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const defaults={surplus:2500,congestion:20,d0:0,d1:0,d2:0,d3:0,hours:4,capShare:100,demandWeight:65,price:123.65,premium:0,cost:0,variableOM:0,fee:0,fixed:0,tarGen:1.92,tarCap:2.44,tarOther:1.42};
 let model=null,result=null,overrides={},selected=-1,enabled=true,page=0,filtered=[],frame=0,scheduled=0;
-let priority=[],focusIndex=0,skipped=[];
+let priority=[],focusIndex=0;
 let zoom=1,panX=0,panY=0,drag=null,view=null,baseCanvas=document.createElement('canvas'),particles=[],visuals=[];
 const flowColors={metro:'#e22d42',other:'#008c9a',total:'#28799a'};
 const canvas=$('map'),ctx=canvas.getContext('2d');
@@ -49,9 +49,7 @@ function renderPriority(){
   $('priority-note').textContent=(observed?'입력한 발생일 / 해당 연도 일수':'시험계통 기준 이용률 80% 이상 선로 비율')+
     '을 혼잡 지표로 사용합니다. '+($('useObserved').checked&&!observed?'모든 대상 권역의 발생일과 출처를 입력해야 발생일을 사용합니다. ':'')+
     '점수 = 수요 비중 × (권역 소비 / 최대 소비) + 혼잡 비중 × 혼잡 지표. '+
-    '수요 비중 '+fmt(opts.weight*100,0)+'%. 붉게 강조한 권역은 현재 지도 표시 대상입니다. '+
-    (skipped.length&&$('dispatchFocus').value==='auto'?
-      '단독 공급량 또는 양의 순편익을 확보하지 못한 후보 · '+skipped.map(i=>REGIONS[i]).join(', '):'');
+    '수요 비중 '+fmt(opts.weight*100,0)+'%. 붉게 강조한 권역은 현재 지도 표시 대상입니다. 점수는 배분 계산에 영향을 주지 않습니다.';
 }
 function applyCaps(){
   const auto=$('capMode').value==='data', share=read('capShare');
@@ -77,7 +75,8 @@ function renderMethod(){
   const s=scenario(), pairs=[
     ['잉여전력',mw(s.surplus)],['여유용량 제한',fmt(s.congestion)+'%'],
     ['한도 방식',$('capMode').value==='data'?'자료 기반 · '+fmt(read('capShare'),0)+'%':'직접 입력'],
-    ['배분 대상',$('dispatchFocus').selectedOptions[0].textContent],
+    ['배분 방식','전체 권역 순편익 최대화'],['지도 표시 대상',REGIONS[focusIndex]],
+    ...REGIONS.map((r,i)=>[r+' 도달량',mw(result.delivered[i])]),
     ['지속 시간',fmt(s.hours)+' h'],['공급 가치',fmt(s.price,2)+' 원/kWh'],
     ['수도권 추가 가치',s.peak?fmt(s.premium,2)+' 원/kWh':'미적용'],
     ['연료비 + 변동 운영비',fmt(read('cost'),2)+' + '+fmt(read('variableOM'),2)+' 원/kWh'],
@@ -122,7 +121,7 @@ function calculate(){
   try {
     const opts=priorityOptions();priority=rankRegions(REGIONS,model.regionalStress,opts);
     const dispatch=dispatchPriority(model,s,overrides,priority,$('dispatchFocus').value,optimizeNetwork);
-    result=dispatch.result;focusIndex=dispatch.focusIndex;skipped=dispatch.skipped;
+    result=dispatch.result;focusIndex=dispatch.focusIndex;
   } catch(e){$('status').textContent=e.message;return;}
   $('m-surplus').textContent=mw(result.curtailed);
   $('m-delivered').textContent=mw(result.totalDelivered);
@@ -358,7 +357,7 @@ $('flowThreshold').addEventListener('input',()=>{refreshFlow();drawBase();});
 $('reset-settings').onclick=()=>{
   for(const [id,v] of Object.entries(defaults))$(id).value=v;
   $('peak').checked=false;$('tariffOn').checked=true;
-  $('capMode').value='data';$('dispatchFocus').value='auto';
+  $('capMode').value='data';$('dispatchFocus').value='0';
   $('excludeMetro').checked=false;$('useObserved').checked=false;$('eventYear').value=2024;$('eventSource').value='';
   REGIONS.forEach((_,i)=>$('event'+i).value='');
   $('flowMode').value='incremental';$('flowThreshold').value=5;refreshFlow();drawBase();
