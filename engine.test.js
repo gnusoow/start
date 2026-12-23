@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {BASE,NODES,defaultLines,makeNetwork,optimize,economics} from './engine.js';
+import {BASE,NODES,defaultLines,makeNetwork,optimize,economics,calibrateLines,MIX_DEFAULTS} from './engine.js';
+import {TRANSMISSION_STATS} from './statistics.js';
 const scenario=()=>({surplus:2500,hours:1,peak:true,premium:30,price:112.73,cost:20,fee:.3,fixed:0,
   tariffOn:true,tarGen:1.92,tarCap:2.44,tarOther:1.42,demands:[1800,650,700]});
 const close=(a,b,t=1e-5)=>assert.ok(Math.abs(a-b)<t,`${a} ≠ ${b}`);
@@ -47,4 +48,14 @@ test('source cap includes losses even when lines have spare capacity',()=>{
   const s={...scenario(),surplus:20}, r=optimize(defaultLines(),s);
   assert.ok(r.source<=20+1e-6);
   close(r.curtailed,r.waste+r.totalDelivered+r.totalLoss);
+});
+test('provided statistics calibrate equivalent impedances and preserve line limits',()=>{
+  const rec=TRANSMISSION_STATS.find(r=>r.year===2025 && r.kv===345);
+  const original=defaultLines(), lines=calibrateLines(original,rec,MIX_DEFAULTS);
+  const share=rec.route[0]/rec.route.slice(0,3).reduce((a,b)=>a+(b||0),0);
+  const expected=(share*.0315+(1-share)*.04)*lines[0].km/((345**2/BASE)*6);
+  close(lines[0].r,expected,1e-9);
+  assert.equal(lines[0].capacity,original[0].capacity);
+  assert.ok(optimize(lines,scenario()).feasible);
+  assert.throws(()=>calibrateLines(original,null));
 });
