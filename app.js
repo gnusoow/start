@@ -1,6 +1,10 @@
-import {NODES,SINKS,defaultLines,optimize} from './engine.js';
+import {NODES,SINKS,defaultLines,optimize,calibrateLines,MIX_DEFAULTS} from './engine.js';
+import {TRANSMISSION_STATS} from './statistics.js';
 const $=id=>document.getElementById(id);
 let lines=defaultLines(), result, selected=null, running=true, timer;
+let mixLabel='';
+const freshOrigins=()=>defaultLines().map(()=>({capacity:'기본',km:'기본',r:'기본',x:'기본',congestion:'기본'}));
+let origins=freshOrigins();
 const fmt=(v,d=1)=>Number(v).toLocaleString('ko-KR',{maximumFractionDigits:d});
 const money=v=>{const a=Math.abs(v); return (v<0?'−':'')+(a>=1e8?fmt(a/1e8,2)+'억 원':a>=1e4?fmt(a/1e4,1)+'만 원':fmt(a,0)+'원');};
 function number(id,min,max) {
@@ -72,14 +76,65 @@ function showDetail() {
 }
 function buildTable() {
   $('lines').innerHTML=lines.map((l,i)=>`<tr><td>${NODES[l.a].name} – ${NODES[l.b].name}</td>
-    ${[['capacity',0,20000,1],['km',0,2000,1],['r',0,.05,.0001],['x',.01,1,.001],['congestion',0,100,1]].map(([key,min,max,step])=>
+    ${[['capacity',0,20000,1],['km',1,2000,1],['r',0,100,.000000001],['x',.000000001,100,.000000001],['congestion',0,100,1]].map(([key,min,max,step])=>
       `<td><input class="${key==='r'||key==='x'?'ratio':''}" aria-label="선로 ${l.id} ${key}" type="number" min="${min}" max="${max}" step="${step}" data-line="${i}" data-key="${key}" value="${l[key]}"></td>`).join('')}
     <td id="f-${i}"></td><td id="l-${i}"></td><td id="c-${i}"></td><td id="u-${i}"></td></tr>`).join('');
   $('lines').querySelectorAll('input').forEach(el=>el.addEventListener('change',()=>{
     const i=Number(el.dataset.line), k=el.dataset.key;
     const v=Math.min(Number(el.max),Math.max(Number(el.min),Number(el.value)||0));
-    el.value=v;lines[i][k]=v;calculate();
+    el.value=v;lines[i][k]=v;
+    origins[i][k]='입력';
+    if(k==='km') {if(origins[i].r==='보정') origins[i].r='이전 보정';if(origins[i].x==='보정') origins[i].x='이전 보정';}
+    if(['r','x','km'].includes(k)) setMixStatus('선로값 수정됨 · 필요하면 다시 보정하세요.');
+    calculate();
   }));
+}
+function setMixStatus(label) {mixLabel=label;$('mix-status').textContent=label;}
+const stat=(year,kv)=>TRANSMISSION_STATS.find(r=>r.year===Number(year)&&r.kv===Number(kv));
+const detailLabels=[
+  ['route',['가공 선로길이','지중 선로길이','수중 선로길이','계'],'m'],
+  ['circuit',['가공 회선길이','지중 회선길이','수중 회선길이','계'],'c-m'],
+  ['conductor',['가공 전선길이','지중 전선길이','수중 전선길이','계'],'m'],
+  ['supports',['철탑','철주','철관주(강관주)','콘크리트주','목관주','기타','계'],'기'],
+  ['insulators',['현수애자(볼형)','현수애자(클레비스형)','현수애자(내무형)','볼소켓(일반형)','볼소켓(내무형)','폴리머(일반형)','폴리머(내무형)','기타','계'],'개']
+];
+function showStats() {
+  const year=Number($('stat-year').value), records=TRANSMISSION_STATS.filter(r=>r.year===year).sort((a,b)=>b.kv-a.kv);
+  $('stat-rows').innerHTML=records.map(r=>`<tr><td>${r.kv} kV</td>
+    ${[...r.route,...[r.circuit[3],r.conductor[3]]].map(v=>`<td>${v==null?'—':fmt(v/1000,3)}</td>`).join('')}
+    <td>${r.supports[6]==null?'—':fmt(r.supports[6],0)}</td><td>${r.insulators[8]==null?'—':fmt(r.insulators[8],0)}</td></tr>`).join('');
+  const old=$('stat-kv').value;
+  $('stat-kv').innerHTML=records.map(r=>`<option value="${r.kv}">${r.kv} kV</option>`).join('');
+  $('stat-kv').value=records.some(r=>String(r.kv)===old)?old:String(records[0].kv);
+  showStatDetail();
+}
+function showStatDetail() {
+  const r=stat($('stat-year').value,$('stat-kv').value);
+  if(!r) return;
+  $('stat-detail').innerHTML=`<table class="comparison"><thead><tr><th>항목</th><th>원자료 값</th></tr></thead><tbody>
+    ${detailLabels.flatMap(([key,labels,unit])=>labels.map((label,i)=>`<tr><td>${label}</td><td>${r[key][i]==null?'—':fmt(r[key][i],6)+' '+unit}</td></tr>`)).join('')}
+    </tbody></table>`;
+}
+function mixConfig() {
+  return {circuits:Math.round(number('mix-circuits',1,30)),overheadR:number('mix-or',0,1),
+    overheadX:number('mix-ox',.001,2),cableR:number('mix-cr',0,1),cableX:number('mix-cx',.001,2)};
+}
+function applyMix(year, config) {
+  const record=stat(year,345);
+  lines=calibrateLines(lines,record,config);
+  origins.forEach(o=>{o.r='보정';o.x='보정';});
+  setMixStatus(`${year}년 345 kV 비율 적용 · ${config.circuits}회선 · 가공 ${config.overheadR}/${config.overheadX}, 케이블 ${config.cableR}/${config.cableX} Ω/km`);
+}
+function initStats() {
+  const years=[...new Set(TRANSMISSION_STATS.map(r=>r.year))].sort((a,b)=>b-a);
+  $('stat-year').innerHTML=years.map(y=>`<option value="${y}">${y}</option>`).join('');
+  showStats();
+  $('stat-year').addEventListener('change',showStats);
+  $('stat-kv').addEventListener('change',showStatDetail);
+  $('apply-mix').addEventListener('click',()=>{
+    applyMix(Number($('stat-year').value),mixConfig());buildTable();calculate();
+  });
+  applyMix(years[0],MIX_DEFAULTS);
 }
 function calculate() {
   const s=scenario();
@@ -107,6 +162,19 @@ function calculate() {
     $('u-'+i).innerHTML=`<span class="load-bar"><i style="width:${Math.min(100,u)}%;background:${u>85?'#ffbe70':'#45dfdb'}"></i></span>${fmt(u)}%`;
   });
   renderMap();showDetail();
+  $('current-lines').innerHTML=lines.map((l,i)=>`<tr><td>${NODES[l.a].name} – ${NODES[l.b].name}</td>
+    ${['capacity','km','r','x','congestion'].map(k=>`<td>${l[k]} <small class="origin">${origins[i][k]}</small></td>`).join('')}</tr>`).join('');
+  $('current-mix').textContent='마지막 R·X 보정 · '+mixLabel+' · 길이 변경 후에는 다시 보정하세요.';
+  $('current-scenario').innerHTML=[
+    ['잉여전력',fmt(s.surplus)+' MW','시나리오 가정'],['계산 시간',fmt(s.hours)+' 시간','시나리오 가정'],
+    ['혼잡도',$('congestion').value+'% (전체 적용 슬라이더)','시나리오 가정'],
+    ['수요 한도',s.demands.map((d,i)=>NODES[SINKS[i]].name+' '+fmt(d)+' MW').join(' · '),'시나리오 가정'],
+    ['피크 / 가산', (s.peak?'적용':'미적용')+' · '+fmt(s.premium)+' 원/kWh','시나리오 가정'],
+    ['기준 가치',fmt(s.price,2)+' 원/kWh','KPX 2025 육지 SMP'],
+    ['공급비 / 운영비',fmt(s.cost,2)+' 원/kWh · '+fmt(s.fee,2)+' 원/kWh·100km','시나리오 가정'],
+    ['망 사용료',(s.tariffOn?'적용':'미적용')+' · '+s.tarGen+' / '+s.tarCap+' / '+s.tarOther+' 원/kWh','2025년 요금 사례'],
+    ['고정비',money(s.fixed),'시나리오 가정']
+  ].map(([name,value,source])=>`<tr><td>${name}</td><td>${value}</td><td>${source} · 현재 입력</td></tr>`).join('');
   $('comparisons').innerHTML=SINKS.map((n,i)=>{
     const single=optimize(lines,{...s,demands:s.demands.map((d,j)=>i===j?d:0)});
     return `<tr><td>${NODES[n].name}</td><td>${fmt(single.totalDelivered*s.hours)}</td>
@@ -122,6 +190,7 @@ function schedule(){clearTimeout(timer);timer=setTimeout(calculate,100);}
 });
 $('congestion').addEventListener('input',()=>{
   lines.forEach(l=>l.congestion=Number($('congestion').value));
+  origins.forEach(o=>o.congestion='입력');
   $('lines').querySelectorAll('[data-key="congestion"]').forEach(el=>el.value=$('congestion').value);schedule();
 });
 $('animate').addEventListener('click',()=>{
@@ -142,7 +211,11 @@ $('reset').addEventListener('click',()=>{
   const defaults={surplus:2500,congestion:30,duration:1,premium:30,price:112.73,cost:20,fee:.3,fixed:0,'tar-gen':1.92,'tar-cap':2.44,'tar-other':1.42,'d-cap':1800,'d-cen':650,'d-yeo':700};
   Object.entries(defaults).forEach(([k,v])=>$(k).value=v);$('peak').checked=true;
   $('tar-on').checked=true;
-  lines=defaultLines();selected=null;running=true;$('animate').textContent='Ⅱ 흐름 정지';
+  lines=defaultLines();origins=freshOrigins();selected=null;running=true;$('animate').textContent='Ⅱ 흐름 정지';
+  const mixFields={'mix-circuits':6,'mix-or':.0315,'mix-ox':.390,'mix-cr':.04,'mix-cx':.12};
+  Object.entries(mixFields).forEach(([k,v])=>$(k).value=v);
+  $('stat-year').value=Math.max(...TRANSMISSION_STATS.map(r=>r.year));showStats();
+  applyMix(Number($('stat-year').value),MIX_DEFAULTS);
   if(original) $('original').click();
   $('animate').setAttribute('aria-pressed','true');buildTable();calculate();
 });
@@ -158,4 +231,4 @@ $('export').addEventListener('click',()=>{
   const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
   const a=document.createElement('a');a.href=url;a.download='grid-flow-results.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 });
-buildTable();calculate();
+initStats();buildTable();calculate();
