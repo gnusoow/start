@@ -1,15 +1,15 @@
 // Offline incremental DC sensitivity model. Powers are MW, impedances are pu.
-export const REGIONS = ['수도권', '충청', '영남'];
+export const REGIONS = ['수도권', '충청', '영남', '강원'];
 export function validateModel(m) {
-  if (!m || m.schema !== 1 || m.baseMva !== 100 || !Array.isArray(m.buses) ||
+  if (!m || m.schema !== 2 || m.baseMva !== 100 || !Array.isArray(m.buses) ||
       !Array.isArray(m.edges) || !Number.isFinite(m.sourceHeadroom) || m.sourceHeadroom <= 0 ||
       !Array.isArray(m.destinations) || m.destinations.join() !== REGIONS.join()) throw Error('지원하지 않는 계통 파일입니다.');
   for (const b of m.buses) if (!Array.isArray(b) || b.length < 5 ||
       !b.slice(2,5).every(Number.isFinite)) throw Error('모선 좌표를 확인하세요.');
-  for (const e of m.edges) if (!Array.isArray(e) || e.length < 14 ||
+  for (const e of m.edges) if (!Array.isArray(e) || e.length < 15 ||
       !Number.isInteger(e[0]) || e[0]<0 || e[0]>=m.buses.length ||
       !Number.isInteger(e[1]) || e[1]<0 || (e[2]===0 && e[1]>=m.buses.length) ||
-      ![0,1,2].includes(e[2]) || ![4,5,6,7,8,9,10,11,12,13].every(i=>Number.isFinite(e[i])) ||
+      ![0,1,2].includes(e[2]) || ![4,5,6,7,8,9,10,11,12,13,14].every(i=>Number.isFinite(e[i])) ||
       e[7]<0 || e[8]<0) throw Error('선로 자료 형식을 확인하세요.');
   return m;
 }
@@ -24,12 +24,12 @@ export function optimizeNetwork(m, s, overrides={}) {
     const f=Math.abs(e[9]), c=Math.max(0,Math.min(100,overrides[i]??s.congestion))/100;
     return f+Math.max(0,e[7]-f)*(1-c);
   });
-  const factors=[s.price+(s.peak?s.premium:0),s.price,s.price];
+  const factors=REGIONS.map((_,i)=>s.price+(i===0&&s.peak?s.premium:0));
   const genUnit=s.cost+(s.tariffOn?s.tarGen:0);
-  const destUnit=[s.tarCap,s.tarOther,s.tarOther].map(v=>s.tariffOn?v:0);
+  const destUnit=REGIONS.map((_,i)=>s.tariffOn?(i===0?s.tarCap:s.tarOther):0);
   const hours=Math.max(0,s.hours), scale=1000*hours;
-  let best={net:0,source:0,delivered:[0,0,0],totalDelivered:0,loss:0,lineLoss:0,trafoLoss:0,
-    value:0,generation:0,transit:0,tariff:0,fixed:0,shares:[1,0,0]};
+  let best={net:0,source:0,delivered:REGIONS.map(()=>0),totalDelivered:0,loss:0,lineLoss:0,trafoLoss:0,
+    value:0,generation:0,transit:0,tariff:0,fixed:0,shares:[1,0,0,0]};
   function ray(w) {
     if (w.some(v=>v < -1e-10)) return;
     w=w.map(v=>Math.max(0,v));
@@ -39,7 +39,7 @@ export function optimizeNetwork(m, s, overrides={}) {
     if (!(hi>0) || !budget) return;
     let A=0,B=0,fee=0;
     for(let i=0;i<E.length;i++) {
-      const e=E[i], h=e[10]*w[0]+e[11]*w[1]+e[12]*w[2], f=e[9];
+      const e=E[i], h=w.reduce((sum,v,j)=>sum+v*e[10+j],0), f=e[9];
       if(h>1e-12) hi=Math.min(hi,(limits[i]-f)/h);
       if(h< -1e-12) hi=Math.min(hi,(-limits[i]-f)/h);
       A+=2*e[5]*f*h/base; B+=e[5]*h*h/base;
@@ -68,16 +68,21 @@ export function optimizeNetwork(m, s, overrides={}) {
         loss:src-t,lineLoss:0,trafoLoss:0,value,generation,transit,tariff,fixed,shares:[...w]};
     }
   }
-  const n=12;
-  for(let i=0;i<=n;i++) for(let j=0;j<=n-i;j++) ray([i/n,j/n,(n-i-j)/n]);
+  const n=10;
+  function grid(prefix,left) {
+    if(prefix.length===REGIONS.length-1){ray([...prefix,left].map(v=>v/n));return;}
+    for(let i=0;i<=left;i++)grid([...prefix,i],left-i);
+  }
+  grid([],n);
   for(const step of [.025,.008,.0025]) {
     const c=[...best.shares];
-    for(let i=-2;i<=2;i++) for(let j=-2;j<=2;j++)
-      ray([c[0]+i*step,c[1]+j*step,c[2]-(i+j)*step]);
+    for(let i=0;i<c.length;i++)for(let j=i+1;j<c.length;j++)for(let k=-2;k<=2;k++){
+      const w=[...c];w[i]+=k*step;w[j]-=k*step;ray(w);
+    }
   }
   const flows=[],delta=[],loading=[];
   for(let i=0;i<E.length;i++) {
-    const e=E[i], d=e[10]*best.delivered[0]+e[11]*best.delivered[1]+e[12]*best.delivered[2];
+    const e=E[i], d=best.delivered.reduce((sum,v,j)=>sum+v*e[10+j],0);
     const f=e[9]+d, loss=e[5]*(f*f-e[9]*e[9])/base;
     if(e[2]===0) best.lineLoss+=loss; else best.trafoLoss+=loss;
     flows.push(f); delta.push(d); loading.push(e[7]>0?Math.abs(f)/e[7]:0);
