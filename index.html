@@ -43,11 +43,13 @@
           <label class="range-label" for="congestion">잔여 여유용량 제한 <output id="v-congestion"></output></label><input id="congestion" type="range" min="0" max="100" step="1" value="20">
           <small>기준 조류를 제외한 여유용량 중 사용할 수 없는 비율입니다.</small>
           <label class="select-label">구제 한도 산정<select id="capMode"><option value="data">자료 기반 감발 상한</option><option value="manual">직접 입력</option></select></label>
-          <p class="muted">모든 대상 권역을 함께 배분해 순편익을 최대화합니다.</p>
+          <p class="muted">모든 대상 권역을 함께 배분합니다. 우선 가중치를 켜면 순편익과 수요·혼잡 점수를 함께 고려합니다.</p>
+          <label class="check"><input id="priorityOn" type="checkbox" checked> 수요·혼잡 우선 가중치 적용</label>
+          <label class="select-label">최대 우선점수 환산값 (원/kWh) <input id="priorityValue" type="number" min="0" step="any" value="30"></label>
+          <small>30원은 정책 선호를 비교하는 가정값입니다. 실제 공급 가치와 구분합니다.</small>
           <label class="select-label">지도에서 확인할 수요지<select id="dispatchFocus"><option value="0" selected>수도권</option><option value="1">충청</option><option value="2">영남</option><option value="3">강원</option><option value="auto">점수 순 자동 표시</option></select></label>
           <small>선택은 지도 강조에만 적용됩니다. 다른 권역도 계속 함께 계산합니다.</small>
-          <label class="check"><input id="excludeMetro" type="checkbox"> 자동 지도 표시에서 수도권 제외</label>
-          <label class="range-label" for="demandWeight">수요 점수 비중 <output id="v-demandWeight">65%</output></label>
+          <label class="range-label" for="demandWeight">우선점수 중 수요 비중 <output id="v-demandWeight">65%</output></label>
           <input id="demandWeight" type="range" min="0" max="100" value="65">
           <label class="range-label" for="capShare">자료 상한 적용률 <output id="v-capShare">100%</output></label>
           <input id="capShare" type="range" min="0" max="100" step="1" value="100">
@@ -87,13 +89,13 @@
       </aside>
     </div>
     <section class="panel results"><div class="eyebrow">REGIONAL PRIORITY</div><h2>수요지 우선순위</h2>
-      <p class="muted">2024년 연간 소비와 시험계통의 정적 혼잡 지표를 사용합니다. 실제 혼잡 발생 빈도 자료는 권역별로 비교할 수 있을 때만 입력하세요.</p>
+      <p class="muted">2025년 판매량, 발전량 대비 판매량 차이와 시험계통 혼잡 지표를 사용합니다. 연간 차이는 지역의 외부 전력 의존 대용값입니다. 실제 미공급량은 별도 자료가 필요합니다.</p>
       <label class="check"><input id="useObserved" type="checkbox"> 동일 연도의 혼잡 발생일 사용</label>
-      <label class="select-label">집계 연도 <input id="eventYear" type="number" min="1900" max="2100" value="2024"></label>
+      <label class="select-label">집계 연도 <input id="eventYear" type="number" min="1900" max="2100" value="2025"></label>
       <label class="select-label">발생일 자료 출처 <input id="eventSource" type="text" placeholder="자료명 또는 링크"></label>
-      <div class="table-wrap"><table><thead><tr><th>권역</th><th>연간 소비 GWh</th><th>기준 이용률 80% 이상</th><th>혼잡 발생일 입력</th><th>우선 점수</th><th>도달 MW</th></tr></thead><tbody id="priority-rows"></tbody></table></div>
+      <div class="table-wrap"><table><thead><tr><th>권역</th><th>2025 판매 GWh</th><th>연간 순수입 대용 TWh</th><th>기준 이용률 80% 이상</th><th>혼잡 발생일 입력</th><th>우선 점수</th><th>도달 MW</th></tr></thead><tbody id="priority-rows"></tbody></table></div>
       <p id="priority-note" class="muted"></p>
-      <p class="muted">출처 · <a href="https://kesis.keei.re.kr/pdfOpenG.es?bid=0001&amp;list_no=100&amp;seq=1#page=3" target="_blank" rel="noopener">KEEI 2024 광역시도별 전력소비</a> · <a href="https://www.me.go.kr/m/mob/board/read.do?boardId=1868570&amp;boardMasterId=939" target="_blank" rel="noopener">기후에너지환경부 전남 출력제어 기록</a></p>
+      <p class="muted">출처 · <a href="https://epsis.kpx.or.kr/epsisnew/selectEksaAscAsaChart.do?menuId=060405" target="_blank" rel="noopener">EPSIS 2025 판매전력량</a> · <a href="https://epsis.kpx.or.kr/epsisnew/selectEkgeGepGbaChart.do?menuId=060104" target="_blank" rel="noopener">EPSIS 지역별 발전량</a> · <a href="https://kenergyinsight.kr/supply" target="_blank" rel="noopener">2025 권역 집계 참고</a> · <a href="https://www.me.go.kr/m/mob/board/read.do?boardId=1868570&amp;boardMasterId=939" target="_blank" rel="noopener">기후에너지환경부 전남 출력제어 기록</a></p>
       <p class="muted">전남 재생에너지 출력제어는 2023년 2회, 2024년 27회, 2025년 82회로 발표됐습니다. 출력제어에는 수급 불균형 등 여러 원인이 포함될 수 있어 송전 혼잡 발생 횟수로 사용하지 않습니다.</p>
     </section>
     <section class="panel results"><div class="eyebrow">ECONOMICS</div><h2>권역별 전달과 비용</h2>
@@ -134,18 +136,24 @@
       <div id="method-model" class="notice">계통 파일을 열면 자료별 수치가 표시됩니다.</div>
     </section>
     <section class="panel results"><h2>수요지 우선순위 산정</h2>
-      <p>2024년 KEEI 광역시도별 전력소비를 권역별로 합산했습니다. 수도권은 경기·서울·인천, 충청은 충남·충북·대전·세종, 영남은 경북·경남·울산·부산·대구입니다. 강원은 단독 권역입니다.</p>
-      <pre>수도권 = 143,302 + 50,352 + 25,964 = 219,618 GWh
-충청 = 50,037 + 27,567 + 10,170 + 4,152 = 91,926 GWh
-영남 = 43,733 + 36,578 + 31,919 + 21,851 + 16,747 = 150,828 GWh
-강원 = 16,688 GWh
-수요 지표 = 권역 소비 / 대상 권역 최대 소비
+      <p>2025년 EPSIS 시도별 판매량을 권역별로 합산했습니다. 수도권은 경기·서울·인천, 충청은 충남·충북·대전·세종, 영남은 경북·경남·울산·부산·대구입니다. 강원은 단독 권역입니다.</p>
+      <pre>수도권 판매 = 222,798.827 GWh
+충청 판매 = 91,466.341 GWh
+영남 판매 = 148,051.772 GWh
+강원 판매 = 16,427.302 GWh
+연간 순수입 대용 = max(0, 판매 TWh − 발전 TWh)
+발전량 권역 합계 근사 = 수도권 135.0, 충청 116.4, 영남 222.6, 강원 28.8 TWh
+수요 지표 = 0.5 × (판매 / 최대 판매) + 0.5 × (순수입 대용 / 최대 순수입 대용)
 정적 혼잡 지표 = 기준 이용률 80% 이상 AC 선로 수 / 해당 권역에 연결된 정격 보유 AC 선로 수
-우선 점수 = 100 × [w × 수요 지표 + (1 − w) × 혼잡 지표]</pre>
+우선 점수 = 100 × [w × 수요 지표 + (1 − w) × 혼잡 지표]
+우선점수 환산액 = Σ(도달 MW × 시간 × 1,000 × 점수/100 × 환산값)
+가중 목적값 = 추정 순편익 + 우선점수 환산액</pre>
       <p>80%와 기본 수요 비중 65%는 비교를 위한 가정입니다. 권역 간 선로는 양쪽 권역에 한 번씩 포함합니다. 정적 이용률은 한 시점의 시험계통 근사이며 실제 혼잡 빈도를 나타내지 않습니다. 사용자가 같은 연도의 권역별 혼잡 발생일과 출처를 입력하면 혼잡 지표에 발생일 / 연도 일수를 적용합니다. 발생일은 하루에 여러 번 발생해도 하루로 셉니다.</p>
-      <p>우선 점수는 비교와 지도 자동 표시를 위한 지표입니다. 배분은 모든 권역의 순편익과 선로 제약을 함께 고려합니다. 자동 지도 표시는 점수 순으로 도달량이 양수인 권역을 강조합니다. 수동 선택에서는 0 MW도 그대로 표시합니다.</p>
+      <p>연간 순수입 대용은 권역 발전량과 판매량의 차이에서 구한 양수 부분입니다. 발전량은 시도별 공개 수치를 0.1 TWh 단위로 합산한 근사입니다. 소내소비·손실·권역 내부 차이와 시간별 상황은 반영하지 못합니다. 미공급 전력량을 뜻하지 않습니다.</p>
+      <p><a href="https://www.kpx.or.kr/boardDownload.es?bid=0159&amp;list_no=78528&amp;seq=1#page=3" target="_blank" rel="noopener">전력거래소 수급 실적</a>에서 2025년 8월 최대수요는 약 96.0 GW였습니다. <a href="https://www.bok.or.kr/static/jslibrary/pdfjs/viewer.html?file=%2FfileSrc%2Fportal%2F9bd1a67a534949ef9c58cbf8d1fabb99%2F2%2Fad4cbc35d36b4d8fa010fd24d9207eff.pdf" target="_blank" rel="noopener">한국은행 데이터센터 전력 여건 연구</a>도 지역 수급차와 장래 접속 제약을 구분합니다. 전국 피크와 장래 전망은 권역별 실시간 부족량에 환산하지 않았습니다.</p>
+      <p>가중치를 켜면 선로 제약 안에서 가중 목적값을 탐색합니다. 30원/kWh는 정책 선호를 비교하는 최대 환산값의 가정입니다. 실제 수익에 합산하지 않으며, 추정 순편익이 음수인 배분은 선택하지 않습니다. 가중치를 끄면 순편익만 최대화합니다.</p>
       <p>전남의 출력제어 횟수는 2023년 2회, 2024년 27회, 2025년 82회입니다. 출력제어는 수급 균형 등 다른 원인도 포함하므로 권역별 송전 혼잡 횟수로 변환하지 않았습니다.</p>
-      <p><a href="https://kesis.keei.re.kr/pdfOpenG.es?bid=0001&amp;list_no=100&amp;seq=1#page=3" target="_blank" rel="noopener">KEEI 전력소비 자료</a> · <a href="https://www.me.go.kr/m/mob/board/read.do?boardId=1868570&amp;boardMasterId=939" target="_blank" rel="noopener">기후에너지환경부 전남 출력제어 자료</a></p>
+      <p><a href="https://epsis.kpx.or.kr/epsisnew/selectEksaAscAsaChart.do?menuId=060405" target="_blank" rel="noopener">EPSIS 판매전력량</a> · <a href="https://epsis.kpx.or.kr/epsisnew/selectEkgeGepGbaChart.do?menuId=060104" target="_blank" rel="noopener">EPSIS 발전량</a> · <a href="https://kenergyinsight.kr/supply" target="_blank" rel="noopener">2025 시도 수치와 권역 합산 참고</a> · <a href="https://www.me.go.kr/m/mob/board/read.do?boardId=1868570&amp;boardMasterId=939" target="_blank" rel="noopener">기후에너지환경부 전남 출력제어 자료</a></p>
     </section>
     <section class="panel results"><h2>값의 신뢰도 구분</h2>
       <div class="method-legend"><span class="tag actual">자료값</span> CSV 또는 공개 통계에 기록된 값
