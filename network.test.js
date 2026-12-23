@@ -46,3 +46,13 @@ if(fs.existsSync('grid-model.json'))test('local model balance and all branch lim
   assert.ok(r.net>=0);near(r.source,r.totalDelivered+r.lineLoss+r.trafoLoss);
   r.flows.forEach((f,i)=>assert.ok(Math.abs(f)<=r.limits[i]+1e-5));
 });
+if(fs.existsSync('grid-model.json'))test('screened regional caps use load and downward headroom',()=>{
+  const m=JSON.parse(fs.readFileSync('grid-model.json','utf8'));
+  assert.equal(m.allocationBasis,'thermal-down-v1');
+  assert.ok(m.sourceHeadroom>0);
+  for(const region of REGIONS){
+    const c=m.regionalDownward[region];
+    assert.ok(c.matched>=c.eligible&&c.eligible>0);
+    near(c.capMW,Math.min(c.loadMW,c.downMW));
+  }
+});
