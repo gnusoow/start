@@ -1,0 +1,201 @@
+import { REGIONS, validateModel, optimizeNetwork } from './network-engine.js';
+import { LAND } from './land.js';
+
+const $=id=>document.getElementById(id);
+const fmt=(n,d=1)=>Number.isFinite(n)?n.toLocaleString('ko-KR',{maximumFractionDigits:d}):'—';
+const mw=n=>fmt(n)+' MW';
+const money=n=>Math.abs(n)>=1e8?fmt(n/1e8,2)+' 억 원':fmt(n,0)+' 원';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const defaults={surplus:2500,congestion:20,d0:1800,d1:650,d2:700,hours:4,price:120.39,premium:30,cost:20,fee:.3,fixed:0,tarGen:1.92,tarCap:2.44,tarOther:1.42};
+let model=null,result=null,overrides={},selected=-1,enabled=true,page=0,filtered=[],frame=0,scheduled=0;
+let zoom=1,panX=0,panY=0,drag=null,view=null,baseCanvas=document.createElement('canvas'),particles=[];
+const canvas=$('map'),ctx=canvas.getContext('2d');
+const read=id=>{const v=Number($(id).value);return Number.isFinite(v)?Math.max(0,v):0;};
+function scenario(){return {surplus:read('surplus'),congestion:read('congestion'),
+  demands:[read('d0'),read('d1'),read('d2')],hours:read('hours'),price:read('price'),
+  premium:read('premium'),cost:read('cost'),fee:read('fee'),fixed:read('fixed'),
+  peak:$('peak').checked,tariffOn:$('tariffOn').checked,tarGen:read('tarGen'),
+  tarCap:read('tarCap'),tarOther:read('tarOther')};}
+function row(label,value,total=false){return '<div class="result-row'+(total?' total':'')+'"><span>'+esc(label)+'</span><b>'+esc(value)+'</b></div>';}
+function schedule(){if(!scheduled)scheduled=requestAnimationFrame(()=>{scheduled=0;calculate();});}
+function calculate(){
+  $('v-surplus').textContent=mw(read('surplus'));
+  $('v-congestion').textContent=fmt(read('congestion'),0)+'%';
+  $('tariff-fields').hidden=!$('tariffOn').checked;
+  if(!model)return;
+  const s=scenario();
+  try {result=optimizeNetwork(model,s,overrides);} catch(e){$('status').textContent=e.message;return;}
+  $('m-surplus').textContent=mw(result.curtailed);
+  $('m-delivered').textContent=mw(result.totalDelivered);
+  $('m-loss').textContent=mw(result.lineLoss);
+  $('m-waste').textContent=mw(result.waste);
+  $('m-net').textContent=money(result.net);
+  $('m-hours').textContent=fmt(s.hours)+'시간 기준';
+  $('dest-results').innerHTML='<h3>수요지 전달량</h3>'+REGIONS.map((r,i)=>
+    row(r,mw(result.delivered[i]))+'<div class="bar"><i style="width:'+Math.min(100,100*result.delivered[i]/Math.max(1,s.demands[i]))+'%"></i></div>').join('');
+  $('cost-results').innerHTML='<h3>가치와 비용</h3>'+row('공급 가치',money(result.value))+
+    row('추가 발전비',money(result.generation))+row('선로 이용비',money(result.transit))+
+    row('별도 이용요금',money(result.tariff))+row('고정비',money(result.fixed))+row('순편익',money(result.net),true);
+  $('balance').textContent='전력 수지 · 투입 '+mw(result.source)+' = 도달 '+mw(result.totalDelivered)+
+    ' + 추가 선로 손실 '+mw(result.lineLoss)+' + 추가 변압기 손실 '+mw(result.trafoLoss)+
+    '. 손실은 기준 대비 증감이며 음수는 기존 손실 감소를 뜻합니다. 잉여전력 중 투입하지 않은 양은 최종 미활용량입니다.';
+  particles=model.edges.map((e,i)=>i).filter(i=>model.edges[i][2]===0&&Math.abs(result.delta[i])>.1)
+    .sort((a,b)=>Math.abs(result.delta[b])-Math.abs(result.delta[a])).slice(0,350);
+  drawBase();updateDetailValues();renderTable();
+}
+function setModel(m){
+  model=validateModel(m);result=null;overrides={};selected=-1;page=0;
+  $('surplus').max=Math.max(6000,Math.ceil(model.sourceHeadroom/50)*50);
+  $('status').textContent=fmt(model.buses.length,0)+' 모선 · '+fmt(model.edges.filter(e=>e[2]===0).length,0)+' AC 선로';
+  $('empty').hidden=true;resetView();filterLines();showDetail();calculate();
+}
+function point(b){
+  return [view.cx+(b[4]-view.lon)*view.scale+panX,view.cy-(b[3]-view.lat)*view.scale*1.2+panY];
+}
+function resetView(){zoom=1;panX=0;panY=0;drawBase();}
+function drawBase(){
+  const rect=canvas.getBoundingClientRect(),w=rect.width,h=rect.height,dpr=Math.min(2,devicePixelRatio||1);
+  if(!w||!h)return;
+  canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
+  baseCanvas.width=canvas.width;baseCanvas.height=canvas.height;
+  const c=baseCanvas.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);
+  c.fillStyle='#c9e0e2';c.fillRect(0,0,w,h);
+  if(!model){c.fillStyle='#46625b';c.font='14px system-ui';c.fillText('계통 파일을 열면 지도에 선로가 표시됩니다.',20,35);return;}
+  const lats=model.buses.map(b=>b[3]),lons=model.buses.map(b=>b[4]);
+  const minLat=Math.min(...lats),maxLat=Math.max(...lats),minLon=Math.min(...lons),maxLon=Math.max(...lons);
+  const scale=Math.min((w-65)/Math.max(.01,maxLon-minLon),(h-65)/(1.2*Math.max(.01,maxLat-minLat)))*zoom;
+  view={cx:w/2,cy:h/2,lon:(minLon+maxLon)/2,lat:(minLat+maxLat)/2,scale};
+  c.fillStyle='#e9eee1';c.strokeStyle='#9db8a9';c.lineWidth=1;
+  for(const ring of LAND){
+    c.beginPath();
+    ring.forEach(([lon,lat],i)=>{const p=point([0,0,0,lat,lon]);if(i)c.lineTo(...p);else c.moveTo(...p);});
+    c.closePath();c.fill();c.stroke();
+  }
+  c.strokeStyle='#bcd1cb';c.lineWidth=.7;c.font='10px system-ui';c.fillStyle='#607d73';
+  for(let lon=Math.floor(minLon)-2;lon<=Math.ceil(maxLon)+2;lon+=.5){
+    const x=point([0,0,0,view.lat,lon])[0];c.beginPath();c.moveTo(x,0);c.lineTo(x,h);c.stroke();
+    if(x>5&&x<w-35)c.fillText(lon+'°',x+3,13);
+  }
+  for(let lat=Math.floor(minLat)-2;lat<=Math.ceil(maxLat)+2;lat+=.5){
+    const y=point([0,0,0,lat,view.lon])[1];c.beginPath();c.moveTo(0,y);c.lineTo(w,y);c.stroke();
+    if(y>20&&y<h-15)c.fillText(lat+'°',4,y-3);
+  }
+  const color=u=>u>=1?'#e65351':u>=.7?'#d49227':'#319b8d';
+  for(let i=0;i<model.edges.length;i++){
+    const e=model.edges[i];if(e[2]!==0)continue;
+    const a=point(model.buses[e[0]]),b=point(model.buses[e[1]]);
+    c.strokeStyle=color(result?result.loading[i]:Math.abs(e[9])/Math.max(1,e[7]));
+    c.globalAlpha=.65;c.lineWidth=Math.max(.65,Math.min(2,zoom*.85));c.beginPath();c.moveTo(...a);c.lineTo(...b);c.stroke();
+  }
+  c.globalAlpha=1;
+  c.setLineDash([5,4]);c.strokeStyle='#586d80';c.lineWidth=2;
+  for(const e of model.dcLines||[]){const a=point(model.buses[e[0]]),b=point(model.buses[e[1]]);c.beginPath();c.moveTo(...a);c.lineTo(...b);c.stroke();}
+  c.setLineDash([]);
+  c.fillStyle='#245c52';
+  for(const b of model.buses){const [x,y]=point(b);c.beginPath();c.arc(x,y,Math.min(2,1.05*zoom),0,Math.PI*2);c.fill();}
+  if(selected>=0&&model.edges[selected]?.[2]===0){
+    const e=model.edges[selected],a=point(model.buses[e[0]]),b=point(model.buses[e[1]]);
+    c.strokeStyle='#172c43';c.lineWidth=3.5;c.beginPath();c.moveTo(...a);c.lineTo(...b);c.stroke();
+  }
+  c.font='bold 12px system-ui';c.fillStyle='#204c43';c.strokeStyle='#dcebe7';c.lineWidth=3;
+  for(const region of ['호남','수도권','충청','영남','강원','제주']){
+    const bs=model.buses.filter(b=>b[1]===region);if(!bs.length)continue;
+    const pos=point([0,0,0,bs.reduce((a,b)=>a+b[3],0)/bs.length,bs.reduce((a,b)=>a+b[4],0)/bs.length]);
+    c.strokeText(region,...pos);c.fillText(region,...pos);
+  }
+}
+function animate(time){
+  if(time-frame>32||!frame){
+    frame=time;
+    const w=canvas.clientWidth,h=canvas.clientHeight;
+    if(w&&h&&baseCanvas.width){
+      ctx.setTransform(canvas.width/w,0,0,canvas.height/h,0,0);
+      ctx.clearRect(0,0,w,h);ctx.drawImage(baseCanvas,0,0,w,h);
+      if(enabled&&model&&result&&view){
+        ctx.fillStyle='#fff';
+        for(const i of particles){
+          const e=model.edges[i],a=point(model.buses[e[0]]),b=point(model.buses[e[1]]);
+          const t=(time/1900+(i%19)/19)%1, u=result.delta[i]>=0?t:1-t;
+          ctx.beginPath();ctx.arc(a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u,2.1,0,Math.PI*2);ctx.fill();
+        }
+      }
+    }
+  }
+  requestAnimationFrame(animate);
+}
+function distance(x,y,a,b){
+  const dx=b[0]-a[0],dy=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(y-a[1])*dy)/(dx*dx+dy*dy||1)));
+  return Math.hypot(x-a[0]-t*dx,y-a[1]-t*dy);
+}
+function pick(x,y){
+  if(!model||!view)return;
+  let best=9,index=-1;
+  model.edges.forEach((e,i)=>{if(e[2]!==0)return;const d=distance(x,y,point(model.buses[e[0]]),point(model.buses[e[1]]));if(d<best){best=d;index=i;}});
+  if(index>=0)select(index);
+}
+canvas.addEventListener('pointerdown',e=>{drag={x:e.offsetX,y:e.offsetY,px:panX,py:panY,moved:false};canvas.setPointerCapture(e.pointerId);});
+canvas.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.offsetX-drag.x,dy=e.offsetY-drag.y;
+  if(Math.hypot(dx,dy)>4)drag.moved=true;
+  if(drag.moved){panX=drag.px+dx;panY=drag.py+dy;drawBase();}});
+canvas.addEventListener('pointerup',e=>{if(drag&&!drag.moved)pick(e.offsetX,e.offsetY);drag=null;});
+canvas.addEventListener('pointercancel',()=>drag=null);
+canvas.addEventListener('wheel',e=>{e.preventDefault();zoom=Math.max(.7,Math.min(12,zoom*(e.deltaY<0?1.2:1/1.2)));drawBase();},{passive:false});
+$('reset-map').onclick=resetView;
+$('animate').onclick=()=>{enabled=!enabled;$('animate').textContent=enabled?'흐름 정지':'흐름 재생';$('animate').setAttribute('aria-pressed',String(enabled));};
+function select(i){selected=i;showDetail();drawBase();renderTable();}
+function showDetail(){
+  if(!model||selected<0){$('detail').textContent='지도 또는 표에서 선로를 선택하세요. 흰 점은 추가 조류의 방향을 표시합니다.';return;}
+  const e=model.edges[selected],a=model.buses[e[0]],b=model.buses[e[1]];
+  const kind=['송전선','2권선 변압기','3권선 변압기 등가'][e[2]];
+  $('detail').innerHTML='<b>'+esc(e[3])+'</b> · '+esc(kind)+'<br>'+esc(a[0])+' → '+esc(b?.[0]??'가상 중성점')+
+    ' · '+fmt(e[4],0)+' kV · '+fmt(e[8])+' km<br>R '+fmt(e[5],7)+' pu · X '+fmt(e[6],7)+
+    ' pu · 정격 '+fmt(e[7])+' MVA<br><span id="detail-flow"></span>'+
+    '<label>이 선로 여유용량 제한 <output id="line-limit-value"></output><input id="line-limit" type="range" min="0" max="100" step="1" value="'+
+    (overrides[selected]??read('congestion'))+'"></label><button id="clear-line">전체 설정 따르기</button>';
+  $('line-limit').oninput=e=>{overrides[selected]=Number(e.target.value);$('line-limit-value').textContent=e.target.value+'%';schedule();};
+  $('clear-line').onclick=()=>{delete overrides[selected];showDetail();schedule();};
+  updateDetailValues();
+}
+function updateDetailValues(){
+  if(selected<0||!result||!$('detail-flow'))return;
+  $('detail-flow').textContent='기준 '+mw(model.edges[selected][9])+' · 변경 '+mw(result.flows[selected])+
+    ' · 추가 '+mw(result.delta[selected])+' · 정격 이용률 '+fmt(100*result.loading[selected])+'%';
+  if($('line-limit-value'))$('line-limit-value').textContent=(overrides[selected]??read('congestion'))+'%';
+  if($('line-limit'))$('line-limit').value=overrides[selected]??read('congestion');
+}
+function filterLines(){
+  if(!model){filtered=[];return;}
+  const q=$('search').value.trim().toLowerCase();
+  filtered=model.edges.map((e,i)=>i).filter(i=>{
+    const e=model.edges[i];return e[2]===0&&(!q||[e[3],model.buses[e[0]][0],model.buses[e[1]][0]].join(' ').toLowerCase().includes(q));
+  });
+  page=0;renderTable();
+}
+function renderTable(){
+  if(!model||!result)return;
+  const size=40,pages=Math.max(1,Math.ceil(filtered.length/size));page=Math.min(page,pages-1);
+  $('line-rows').innerHTML=filtered.slice(page*size,(page+1)*size).map(i=>{
+    const e=model.edges[i];return '<tr data-i="'+i+'" class="'+(i===selected?'selected':'')+'"><td>'+esc(e[3])+
+      '</td><td>'+fmt(e[4],0)+'</td><td>'+fmt(e[8])+'</td><td>'+fmt(e[5],7)+'</td><td>'+fmt(e[6],7)+
+      '</td><td>'+fmt(e[7])+'</td><td>'+fmt(e[9])+'</td><td>'+fmt(result.delta[i])+'</td><td>'+fmt(result.loading[i]*100)+'%</td></tr>';
+  }).join('');
+  $('page').textContent=(page+1)+' / '+pages+' · '+fmt(filtered.length,0)+'개';
+  $('prev').disabled=page===0;$('next').disabled=page>=pages-1;
+}
+$('line-rows').onclick=e=>{const tr=e.target.closest('tr[data-i]');if(tr)select(Number(tr.dataset.i));};
+$('search').oninput=filterLines;
+$('prev').onclick=()=>{page--;renderTable();};$('next').onclick=()=>{page++;renderTable();};
+for(const id of [...Object.keys(defaults),'peak','tariffOn'])$(id).addEventListener('input',schedule);
+$('reset-settings').onclick=()=>{
+  for(const [id,v] of Object.entries(defaults))$(id).value=v;
+  $('peak').checked=true;$('tariffOn').checked=false;overrides={};showDetail();schedule();
+};
+$('file').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  try{setModel(JSON.parse(await f.text()));}catch(err){$('status').textContent='파일 오류 · '+err.message;}
+  e.target.value='';
+};
+new ResizeObserver(()=>drawBase()).observe(canvas);
+if(globalThis.GRID_MODEL){try{setModel(globalThis.GRID_MODEL);}catch(e){$('status').textContent=e.message;}}
+else{calculate();drawBase();}
+requestAnimationFrame(animate);
