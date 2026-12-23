@@ -1,6 +1,7 @@
 import { REGIONS, validateModel, optimizeNetwork } from './network-engine.js';
 import { LAND } from './land.js';
 import { VALUE_PRESETS, FUEL_PRESETS } from './network-economics.js';
+import { flowParts } from './network-flow-view.js';
 
 const $=id=>document.getElementById(id);
 const fmt=(n,d=1)=>Number.isFinite(n)?n.toLocaleString('ko-KR',{maximumFractionDigits:d}):'—';
@@ -9,11 +10,12 @@ const money=n=>Math.abs(n)>=1e8?fmt(n/1e8,2)+' 억 원':fmt(n,0)+' 원';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const defaults={surplus:2500,congestion:20,d0:0,d1:0,d2:0,hours:4,capShare:100,price:123.65,premium:0,cost:0,variableOM:0,fee:0,fixed:0,tarGen:1.92,tarCap:2.44,tarOther:1.42};
 let model=null,result=null,overrides={},selected=-1,enabled=true,page=0,filtered=[],frame=0,scheduled=0;
-let zoom=1,panX=0,panY=0,drag=null,view=null,baseCanvas=document.createElement('canvas'),particles=[];
+let zoom=1,panX=0,panY=0,drag=null,view=null,baseCanvas=document.createElement('canvas'),particles=[],visuals=[];
+const flowColors={metro:'#e22d42',other:'#008c9a',total:'#28799a'};
 const canvas=$('map'),ctx=canvas.getContext('2d');
 const read=id=>{const v=Number($(id).value);return Number.isFinite(v)?Math.max(0,v):0;};
-function scenario(){return {surplus:read('surplus'),congestion:read('congestion'),
-  demands:[read('d0'),read('d1'),read('d2')],hours:read('hours'),price:read('price'),
+function scenario(){const focus=$('dispatchFocus').value==='metro';return {surplus:read('surplus'),congestion:read('congestion'),
+  demands:[read('d0'),focus?0:read('d1'),focus?0:read('d2')],hours:read('hours'),price:read('price'),
   premium:read('premium'),cost:read('cost')+read('variableOM'),fee:read('fee'),fixed:read('fixed'),
   peak:$('peak').checked,tariffOn:$('tariffOn').checked,tarGen:read('tarGen'),
   tarCap:read('tarCap'),tarOther:read('tarOther')};}
@@ -43,6 +45,7 @@ function renderMethod(){
   const s=scenario(), pairs=[
     ['잉여전력',mw(s.surplus)],['여유용량 제한',fmt(s.congestion)+'%'],
     ['한도 방식',$('capMode').value==='data'?'자료 기반 · '+fmt(read('capShare'),0)+'%':'직접 입력'],
+    ['배분 대상',$('dispatchFocus').value==='metro'?'수도권만':'전체 수요 권역'],
     ['지속 시간',fmt(s.hours)+' h'],['공급 가치',fmt(s.price,2)+' 원/kWh'],
     ['수도권 추가 가치',s.peak?fmt(s.premium,2)+' 원/kWh':'미적용'],
     ['연료비 + 변동 운영비',fmt(read('cost'),2)+' + '+fmt(read('variableOM'),2)+' 원/kWh'],
@@ -99,21 +102,56 @@ function calculate(){
   $('balance').textContent='전력 수지 · 투입 '+mw(result.source)+' = 도달 '+mw(result.totalDelivered)+
     ' + 추가 선로 손실 '+mw(result.lineLoss)+' + 추가 변압기 손실 '+mw(result.trafoLoss)+
     '. 손실은 기준 대비 증감이며 음수는 기존 손실 감소를 뜻합니다. 잉여전력 중 투입하지 않은 양은 최종 미활용량입니다.';
-  particles=model.edges.map((e,i)=>i).filter(i=>model.edges[i][2]===0&&Math.abs(result.delta[i])>.1)
-    .sort((a,b)=>Math.abs(result.delta[b])-Math.abs(result.delta[a])).slice(0,350);
+  $('map-surplus').textContent=mw(result.curtailed);
+  $('map-source').textContent='투입 '+mw(result.source)+' · 미활용 '+mw(result.waste);
+  $('map-metro').textContent=mw(result.delivered[0]);
+  $('map-metro-share').textContent='전체 도달 중 '+fmt(100*result.delivered[0]/Math.max(1e-9,result.totalDelivered))+'%';
+  refreshFlow();
   drawBase();updateDetailValues();renderTable();renderMethod();
 }
 function setModel(m){
   validateModel(m);
   if(m.allocationBasis!=='thermal-down-v1'||!REGIONS.every(r=>m.regionalDownward?.[r]))
     throw Error('새 산정 방식으로 계통 JSON을 다시 생성하세요.');
-  model=m;result=null;overrides={};selected=-1;page=0;
+  model=m;result=null;overrides={};selected=-1;page=0;visuals=[];particles=[];
   $('surplus').max=Math.max(6000,Math.ceil(model.sourceHeadroom/50)*50);
   $('status').textContent=fmt(model.buses.length,0)+' 모선 · '+fmt(model.edges.filter(e=>e[2]===0).length,0)+' AC 선로';
   $('empty').hidden=true;resetView();filterLines();showDetail();calculate();
 }
 function point(b){
   return [view.cx+(b[4]-view.lon)*view.scale+panX,view.cy-(b[3]-view.lat)*view.scale*1.2+panY];
+}
+function refreshFlow(){
+  visuals=[];particles=[];
+  const mode=$('flowMode').value,threshold=Math.max(0,Math.min(10000,read('flowThreshold')));
+  const legend=$('flow-legend');
+  const item=(color,label)=>'<span><i class="flow-swatch" style="background:'+color+'"></i>'+label+'</span>';
+  legend.innerHTML=(mode==='total'?item(flowColors.total,'기준 포함 총조류'):'')+
+    item(flowColors.metro,'수도권 거래 기여')+
+    (mode==='incremental'?item(flowColors.other,'충청·영남 거래 기여'):'')+
+    item('#829194','미사용·표시 기준 미만')+'<span><i class="dash"></i>직류 연결</span>';
+  $('flow-note').textContent=mode==='total'?
+    '청색은 기준과 추가 조류를 합한 값입니다. 빨간색은 수도권 거래의 추가 기여입니다.':
+    mode==='metro'?'수도권 거래에 따른 선로별 추가 조류만 표시합니다.':
+    '빨간색과 청록색은 권역별 추가 조류 기여입니다. 반대 방향 기여는 상쇄될 수 있습니다.';
+  $('flow-note').textContent+=' 점은 방향을 표시합니다. '+fmt(threshold,0)+' MW 미만은 회색으로 표시합니다.';
+  if(result&&result.delivered[0]<1e-6&&mode!=='total')
+    $('flow-note').textContent+=' 현재 수도권 도달량이 0이어서 빨간 선이 없습니다. 선로 한도와 다른 권역의 배분, 공급 가치를 확인하세요.';
+  if(!model||!result)return;
+  for(let i=0;i<model.edges.length;i++){
+    const e=model.edges[i];if(e[2]!==0)continue;
+    const parts=flowParts(e,result.delta[i],result.delivered,mode,threshold);
+    parts.forEach((p,j)=>visuals.push({...p,i,offset:parts.length>1?(j===0?-1.8:1.8):0}));
+  }
+  visuals.sort((a,b)=>Math.abs(a.value)-Math.abs(b.value));
+  for(const type of ['metro','other','total'])
+    particles.push(...visuals.filter(p=>p.type===type).slice(-160));
+}
+function segment(i,offset=0){
+  const e=model.edges[i],a=point(model.buses[e[0]]),b=point(model.buses[e[1]]);
+  const dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy)||1;
+  const ox=-dy/len*offset,oy=dx/len*offset;
+  return [[a[0]+ox,a[1]+oy],[b[0]+ox,b[1]+oy]];
 }
 function resetView(){zoom=1;panX=0;panY=0;drawBase();}
 function drawBase(){
@@ -143,28 +181,53 @@ function drawBase(){
     const y=point([0,0,0,lat,view.lon])[1];c.beginPath();c.moveTo(0,y);c.lineTo(w,y);c.stroke();
     if(y>20&&y<h-15)c.fillText(lat+'°',4,y-3);
   }
-  const color=u=>u>=1?'#e65351':u>=.7?'#d49227':'#319b8d';
+  c.strokeStyle='#829194';c.globalAlpha=.52;
   for(let i=0;i<model.edges.length;i++){
     const e=model.edges[i];if(e[2]!==0)continue;
     const a=point(model.buses[e[0]]),b=point(model.buses[e[1]]);
-    c.strokeStyle=color(result?result.loading[i]:Math.abs(e[9])/Math.max(1,e[7]));
-    c.globalAlpha=.65;c.lineWidth=Math.max(.65,Math.min(2,zoom*.85));c.beginPath();c.moveTo(...a);c.lineTo(...b);c.stroke();
+    c.lineWidth=Math.max(.7,Math.min(1.8,zoom*.8));c.beginPath();c.moveTo(...a);c.lineTo(...b);c.stroke();
+  }
+  c.globalAlpha=1;
+  for(const p of visuals){
+    const [a,b]=segment(p.i,p.offset);
+    c.strokeStyle=flowColors[p.type];c.globalAlpha=.92;
+    c.lineWidth=Math.min(4.5,1.4+Math.log10(1+Math.abs(p.value)/5)*.85);
+    c.beginPath();c.moveTo(...a);c.lineTo(...b);c.stroke();
   }
   c.globalAlpha=1;
   c.setLineDash([5,4]);c.strokeStyle='#586d80';c.lineWidth=2;
   for(const e of model.dcLines||[]){const a=point(model.buses[e[0]]),b=point(model.buses[e[1]]);c.beginPath();c.moveTo(...a);c.lineTo(...b);c.stroke();}
   c.setLineDash([]);
-  c.fillStyle='#245c52';
+  c.fillStyle='#56706b';
   for(const b of model.buses){const [x,y]=point(b);c.beginPath();c.arc(x,y,Math.min(2,1.05*zoom),0,Math.PI*2);c.fill();}
   if(selected>=0&&model.edges[selected]?.[2]===0){
     const e=model.edges[selected],a=point(model.buses[e[0]]),b=point(model.buses[e[1]]);
-    c.strokeStyle='#172c43';c.lineWidth=3.5;c.beginPath();c.moveTo(...a);c.lineTo(...b);c.stroke();
+    c.strokeStyle='#172c43';c.lineWidth=2;c.setLineDash([3,3]);c.beginPath();c.moveTo(...a);c.lineTo(...b);c.stroke();c.setLineDash([]);
   }
   c.font='bold 12px system-ui';c.fillStyle='#204c43';c.strokeStyle='#dcebe7';c.lineWidth=3;
   for(const region of ['호남','수도권','충청','영남','강원','제주']){
+    if(result&&(region==='호남'||region==='수도권'))continue;
     const bs=model.buses.filter(b=>b[1]===region);if(!bs.length)continue;
     const pos=point([0,0,0,bs.reduce((a,b)=>a+b[3],0)/bs.length,bs.reduce((a,b)=>a+b[4],0)/bs.length]);
     c.strokeText(region,...pos);c.fillText(region,...pos);
+  }
+  if(result){
+    for(const [region,label,color,side] of [
+      ['호남','호남권 잉여 '+mw(result.curtailed),'#236f73',-1],
+      ['수도권','수도권 구제 '+mw(result.delivered[0]),flowColors.metro,1]
+    ]){
+      const bs=model.buses.filter(b=>b[1]===region);if(!bs.length)continue;
+      const [x,y]=point([0,0,0,bs.reduce((a,b)=>a+b[3],0)/bs.length,bs.reduce((a,b)=>a+b[4],0)/bs.length]);
+      if(x<0||x>w||y<0||y>h)continue;
+      c.font='bold 12px system-ui';
+      const width=Math.min(w-16,c.measureText(label).width+20),height=27;
+      const lx=Math.max(8,Math.min(w-width-8,side<0?x-width-18:x+18));
+      const ly=Math.max(82,Math.min(h-height-14,y-32));
+      c.strokeStyle=color;c.lineWidth=1.5;c.beginPath();c.moveTo(x,y);c.lineTo(side<0?lx+width:lx,ly+height/2);c.stroke();
+      c.fillStyle=color;c.beginPath();c.arc(x,y,3.5,0,Math.PI*2);c.fill();
+      c.beginPath();c.roundRect(lx,ly,width,height,7);c.fill();
+      c.fillStyle='#fff';c.textBaseline='middle';c.fillText(label,lx+10,ly+height/2);c.textBaseline='alphabetic';
+    }
   }
 }
 function animate(time){
@@ -175,11 +238,12 @@ function animate(time){
       ctx.setTransform(canvas.width/w,0,0,canvas.height/h,0,0);
       ctx.clearRect(0,0,w,h);ctx.drawImage(baseCanvas,0,0,w,h);
       if(enabled&&model&&result&&view){
-        ctx.fillStyle='#fff';
-        for(const i of particles){
-          const e=model.edges[i],a=point(model.buses[e[0]]),b=point(model.buses[e[1]]);
-          const t=(time/1900+(i%19)/19)%1, u=result.delta[i]>=0?t:1-t;
-          ctx.beginPath();ctx.arc(a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u,2.1,0,Math.PI*2);ctx.fill();
+        for(const p of particles){
+          const [a,b]=segment(p.i,p.offset);
+          const speed=Math.min(1.6,.55+Math.log10(1+Math.abs(p.value)/5)*.4);
+          const t=(time/2100*speed+(p.i%19)/19)%1, u=p.value>=0?t:1-t;
+          ctx.fillStyle=flowColors[p.type];ctx.strokeStyle='#fff';ctx.lineWidth=.8;
+          ctx.beginPath();ctx.arc(a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u,2.5,0,Math.PI*2);ctx.fill();ctx.stroke();
         }
       }
     }
@@ -207,7 +271,7 @@ $('reset-map').onclick=resetView;
 $('animate').onclick=()=>{enabled=!enabled;$('animate').textContent=enabled?'흐름 정지':'흐름 재생';$('animate').setAttribute('aria-pressed',String(enabled));};
 function select(i){selected=i;showDetail();drawBase();renderTable();}
 function showDetail(){
-  if(!model||selected<0){$('detail').textContent='지도 또는 표에서 선로를 선택하세요. 흰 점은 추가 조류의 방향을 표시합니다.';return;}
+  if(!model||selected<0){$('detail').textContent='지도 또는 표에서 선로를 선택하면 기준·추가·수도권 기여 조류를 확인할 수 있습니다.';return;}
   const e=model.edges[selected],a=model.buses[e[0]],b=model.buses[e[1]];
   const kind=['송전선','2권선 변압기','3권선 변압기 등가'][e[2]];
   $('detail').innerHTML='<b>'+esc(e[3])+'</b> · '+esc(kind)+'<br>'+esc(a[0])+' → '+esc(b?.[0]??'가상 중성점')+
@@ -222,7 +286,8 @@ function showDetail(){
 function updateDetailValues(){
   if(selected<0||!result||!$('detail-flow'))return;
   $('detail-flow').textContent='기준 '+mw(model.edges[selected][9])+' · 변경 '+mw(result.flows[selected])+
-    ' · 추가 '+mw(result.delta[selected])+' · 정격 이용률 '+fmt(100*result.loading[selected])+'%';
+    ' · 추가 '+mw(result.delta[selected])+' · 수도권 기여 '+mw(model.edges[selected][10]*result.delivered[0])+
+    ' · 정격 이용률 '+fmt(100*result.loading[selected])+'%';
   if($('line-limit-value'))$('line-limit-value').textContent=(overrides[selected]??read('congestion'))+'%';
   if($('line-limit'))$('line-limit').value=overrides[selected]??read('congestion');
 }
@@ -248,11 +313,14 @@ function renderTable(){
 $('line-rows').onclick=e=>{const tr=e.target.closest('tr[data-i]');if(tr)select(Number(tr.dataset.i));};
 $('search').oninput=filterLines;
 $('prev').onclick=()=>{page--;renderTable();};$('next').onclick=()=>{page++;renderTable();};
-for(const id of [...Object.keys(defaults),'peak','tariffOn','capMode'])$(id).addEventListener('input',schedule);
+for(const id of [...Object.keys(defaults),'peak','tariffOn','capMode','dispatchFocus'])$(id).addEventListener('input',schedule);
+$('flowMode').addEventListener('input',()=>{refreshFlow();drawBase();});
+$('flowThreshold').addEventListener('input',()=>{refreshFlow();drawBase();});
 $('reset-settings').onclick=()=>{
   for(const [id,v] of Object.entries(defaults))$(id).value=v;
   $('peak').checked=false;$('tariffOn').checked=true;
-  $('capMode').value='data';
+  $('capMode').value='data';$('dispatchFocus').value='all';
+  $('flowMode').value='incremental';$('flowThreshold').value=5;refreshFlow();drawBase();
   $('valuePreset').value='peak16';$('fuelPreset').value='renewable';valueNote();
   overrides={};showDetail();schedule();
 };
@@ -272,7 +340,7 @@ $('file').onchange=async e=>{
 };
 new ResizeObserver(()=>drawBase()).observe(canvas);
 if(globalThis.GRID_MODEL){try{setModel(globalThis.GRID_MODEL);}catch(e){$('status').textContent=e.message;}}
-else{calculate();drawBase();}
+else{calculate();refreshFlow();drawBase();}
 function changeView(){
   const method=location.hash==='#methodology';
   $('simulator').hidden=method;$('methodology').hidden=!method;
