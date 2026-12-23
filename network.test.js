@@ -29,13 +29,16 @@ test('regional ranking distinguishes observed days from static stress',()=>{
   assert.equal(rankRegions(REGIONS,stress,{useObserved:true,counts:[1,2]} )[0].observed,false);
   assert.equal(ANNUAL_DEMAND['영남'],150828);
 });
-test('automatic selection skips unavailable destinations',()=>{
-  const rank=rankRegions(REGIONS,{}), calls=[];
-  const out=dispatchPriority(model,scenario,{},rank,'auto',(_,s)=>{
-    const i=s.demands.findIndex(x=>x>0);calls.push(i);
-    return {totalDelivered:i===2?10:0};
-  });
-  assert.deepEqual(calls,[0,2]);assert.equal(out.focusIndex,2);
+test('display selection never restricts regional optimization',()=>{
+  const rank=rankRegions(REGIONS,{}), result={delivered:[0,4,6,0]};
+  for(const mode of ['auto','0','1','2','3']){
+    let calls=0;
+    const out=dispatchPriority(model,scenario,{},rank,mode,(_,s)=>{
+      calls++;assert.deepEqual(s.demands,scenario.demands);return result;
+    });
+    assert.equal(calls,1);assert.equal(out.result,result);
+    if(mode!=='auto')assert.equal(out.focusIndex,Number(mode));
+  }
 });
 test('economic presets have unique identifiers and nonnegative values',()=>{
   for(const list of [VALUE_PRESETS,FUEL_PRESETS]){
