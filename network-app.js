@@ -7,7 +7,7 @@ const fmt=(n,d=1)=>Number.isFinite(n)?n.toLocaleString('ko-KR',{maximumFractionD
 const mw=n=>fmt(n)+' MW';
 const money=n=>Math.abs(n)>=1e8?fmt(n/1e8,2)+' 억 원':fmt(n,0)+' 원';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const defaults={surplus:2500,congestion:20,d0:1800,d1:650,d2:700,hours:4,price:123.65,premium:0,cost:0,variableOM:0,fee:0,fixed:0,tarGen:1.92,tarCap:2.44,tarOther:1.42};
+const defaults={surplus:2500,congestion:20,d0:0,d1:0,d2:0,hours:4,capShare:100,price:123.65,premium:0,cost:0,variableOM:0,fee:0,fixed:0,tarGen:1.92,tarCap:2.44,tarOther:1.42};
 let model=null,result=null,overrides={},selected=-1,enabled=true,page=0,filtered=[],frame=0,scheduled=0;
 let zoom=1,panX=0,panY=0,drag=null,view=null,baseCanvas=document.createElement('canvas'),particles=[];
 const canvas=$('map'),ctx=canvas.getContext('2d');
@@ -19,6 +19,40 @@ function scenario(){return {surplus:read('surplus'),congestion:read('congestion'
   tarCap:read('tarCap'),tarOther:read('tarOther')};}
 function row(label,value,total=false){return '<div class="result-row'+(total?' total':'')+'"><span>'+esc(label)+'</span><b>'+esc(value)+'</b></div>';}
 function schedule(){if(!scheduled)scheduled=requestAnimationFrame(()=>{scheduled=0;calculate();});}
+function applyCaps(){
+  const auto=$('capMode').value==='data', share=read('capShare');
+  $('v-capShare').textContent=fmt(share,0)+'%';
+  $('capShare').disabled=!auto;
+  REGIONS.forEach((r,i)=>{
+    $('d'+i).disabled=auto;
+    if(auto)$('d'+i).value=model?.regionalDownward?.[r]?
+      Math.floor(model.regionalDownward[r].capMW*share/100*10+1e-8)/10:0;
+  });
+}
+function renderMethod(){
+  if(!model||!result)return;
+  $('method-model').textContent='현재 계통 · '+fmt(model.buses.length,0)+' 모선 · '+
+    fmt(model.edges.filter(e=>e[2]===0).length,0)+' AC 선로 · '+fmt(model.sourceHeadroom,2)+
+    ' MW 호남 태양광·풍력 정격 여유 · '+fmt(model.frequency,0)+' Hz';
+  $('method-caps').innerHTML=REGIONS.map((r,i)=>{
+    const c=model.regionalDownward[r];
+    return '<tr><td>'+esc(r)+'</td><td>'+fmt(c.matched,0)+' / '+fmt(c.eligible,0)+
+      '</td><td>'+fmt(c.loadMW,3)+'</td><td>'+fmt(c.downMW,3)+'</td><td>'+fmt(c.capMW,3)+
+      '</td><td>'+fmt(read('d'+i),3)+'</td></tr>';
+  }).join('');
+  const s=scenario(), pairs=[
+    ['잉여전력',mw(s.surplus)],['여유용량 제한',fmt(s.congestion)+'%'],
+    ['한도 방식',$('capMode').value==='data'?'자료 기반 · '+fmt(read('capShare'),0)+'%':'직접 입력'],
+    ['지속 시간',fmt(s.hours)+' h'],['공급 가치',fmt(s.price,2)+' 원/kWh'],
+    ['수도권 추가 가치',s.peak?fmt(s.premium,2)+' 원/kWh':'미적용'],
+    ['연료비 + 변동 운영비',fmt(read('cost'),2)+' + '+fmt(read('variableOM'),2)+' 원/kWh'],
+    ['망 요금',s.tariffOn?[s.tarGen,s.tarCap,s.tarOther].map(v=>fmt(v,2)).join(' / ')+' 원/kWh':'미적용'],
+    ['추가 거리비',fmt(s.fee,3)+' 원/kWh·100km'],['고정비',money(s.fixed)],
+    ['총 도달량',mw(result.totalDelivered)],['선로 / 변압기 손실 변화',mw(result.lineLoss)+' / '+mw(result.trafoLoss)],
+    ['미활용량',mw(result.waste)],['추정 순편익',money(result.net)]
+  ];
+  $('method-current').innerHTML='<h3>현재 입력과 계산 결과</h3>'+pairs.map(([k,v])=>row(k,v)).join('');
+}
 function fillPresets(id,items,initial){
   $(id).innerHTML=items.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.label)+'</option>').join('');
   $(id).value=initial;
@@ -44,6 +78,7 @@ $('price').addEventListener('input',()=>{$('valuePreset').value='custom';valueNo
 $('cost').addEventListener('input',()=>{$('fuelPreset').value='custom';});
 function calculate(){
   $('comparison').textContent='';
+  applyCaps();
   $('v-surplus').textContent=mw(read('surplus'));
   $('v-congestion').textContent=fmt(read('congestion'),0)+'%';
   $('tariff-fields').hidden=!$('tariffOn').checked;
@@ -66,10 +101,13 @@ function calculate(){
     '. 손실은 기준 대비 증감이며 음수는 기존 손실 감소를 뜻합니다. 잉여전력 중 투입하지 않은 양은 최종 미활용량입니다.';
   particles=model.edges.map((e,i)=>i).filter(i=>model.edges[i][2]===0&&Math.abs(result.delta[i])>.1)
     .sort((a,b)=>Math.abs(result.delta[b])-Math.abs(result.delta[a])).slice(0,350);
-  drawBase();updateDetailValues();renderTable();
+  drawBase();updateDetailValues();renderTable();renderMethod();
 }
 function setModel(m){
-  model=validateModel(m);result=null;overrides={};selected=-1;page=0;
+  validateModel(m);
+  if(m.allocationBasis!=='thermal-down-v1'||!REGIONS.every(r=>m.regionalDownward?.[r]))
+    throw Error('새 산정 방식으로 계통 JSON을 다시 생성하세요.');
+  model=m;result=null;overrides={};selected=-1;page=0;
   $('surplus').max=Math.max(6000,Math.ceil(model.sourceHeadroom/50)*50);
   $('status').textContent=fmt(model.buses.length,0)+' 모선 · '+fmt(model.edges.filter(e=>e[2]===0).length,0)+' AC 선로';
   $('empty').hidden=true;resetView();filterLines();showDetail();calculate();
@@ -210,10 +248,11 @@ function renderTable(){
 $('line-rows').onclick=e=>{const tr=e.target.closest('tr[data-i]');if(tr)select(Number(tr.dataset.i));};
 $('search').oninput=filterLines;
 $('prev').onclick=()=>{page--;renderTable();};$('next').onclick=()=>{page++;renderTable();};
-for(const id of [...Object.keys(defaults),'peak','tariffOn'])$(id).addEventListener('input',schedule);
+for(const id of [...Object.keys(defaults),'peak','tariffOn','capMode'])$(id).addEventListener('input',schedule);
 $('reset-settings').onclick=()=>{
   for(const [id,v] of Object.entries(defaults))$(id).value=v;
   $('peak').checked=false;$('tariffOn').checked=true;
+  $('capMode').value='data';
   $('valuePreset').value='peak16';$('fuelPreset').value='renewable';valueNote();
   overrides={};showDetail();schedule();
 };
@@ -234,4 +273,14 @@ $('file').onchange=async e=>{
 new ResizeObserver(()=>drawBase()).observe(canvas);
 if(globalThis.GRID_MODEL){try{setModel(globalThis.GRID_MODEL);}catch(e){$('status').textContent=e.message;}}
 else{calculate();drawBase();}
+function changeView(){
+  const method=location.hash==='#methodology';
+  $('simulator').hidden=method;$('methodology').hidden=!method;
+  $('method-link').href=method?'#simulator':'#methodology';
+  $('method-link').textContent=method?'시뮬레이터':'설명·근거';
+  window.scrollTo(0,0);
+  if(!method)drawBase();
+}
+window.addEventListener('hashchange',changeView);
+changeView();
 requestAnimationFrame(animate);
