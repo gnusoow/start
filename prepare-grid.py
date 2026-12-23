@@ -35,7 +35,7 @@ ids = {r["bus"]: i for i, r in enumerate(bus_rows)}
 if len(ids) != len(bus_rows):
     raise ValueError("Duplicate bus IDs")
 buses = [[r["name"], r["area_name"], num(r["base_kv"]),
-          num(r["lat"]), num(r["lon"])] for r in bus_rows]
+          num(r["lat"]), num(r["lon"]), r["region"]] for r in bus_rows]
 angles = [math.radians(num(r["va_deg"])) for r in bus_rows]
 edges = []
 dc_lines = []
@@ -118,6 +118,7 @@ thermal_name = re.compile(r"lng|가스|복합|석탄|화력|기력|유연탄", r
 exclude_name = re.compile(r"원자력|원전|nuclear|한빛|한울|고리|새울|신한울|월성|태양|풍력|solar|wind|연료전지|수력|양수|바이오|조력|폐기물", re.I)
 headroom = np.zeros(len(bus_rows))
 down = {region: np.zeros(len(bus_rows)) for region in DEST}
+screen_down = {region: np.zeros(len(bus_rows)) for region in DEST}
 counts = {region: {"matched": 0, "eligible": 0} for region in DEST}
 for row in read("gen.csv"):
     if row.get("in_service", "1") == "1":
@@ -131,6 +132,8 @@ for row in read("gen.csv"):
             if minimum > 0 and p >= minimum:
                 counts[region]["eligible"] += 1
                 down[region][i] += p - minimum
+                if region != "영남" or bus_rows[i]["region"] == "부산광역시":
+                    screen_down[region][i] += p - minimum
 if headroom.sum() <= 0:
     raise ValueError("No named online Honam solar/wind headroom")
 loads = {region: np.zeros(len(bus_rows)) for region in DEST}
@@ -145,9 +148,23 @@ if any(v.sum() <= 0 for v in loads.values()):
     raise ValueError("A destination has no positive load")
 if any(v.sum() <= 0 for v in down.values()):
     raise ValueError("A destination has no screened thermal downward headroom")
-rhs = np.zeros((n, len(DEST)))
+screen_loads = {region: np.zeros(len(bus_rows)) for region in DEST}
+for row in read("load.csv"):
+    if row.get("in_service", "1") == "1":
+        i = ids[row["bus"]]
+        region = buses[i][1]
+        # The historical Yeongnam inbound constraint refers to Busan.
+        if region in screen_loads and (region != "영남" or bus_rows[i]["region"] == "부산광역시"):
+            screen_loads[region][i] += max(0, num(row["p_mw"]) +
+                num(row.get("const_i_p_mw")) + num(row.get("const_z_p_mw")))
+if any(v.sum() <= 0 for v in screen_loads.values()):
+    raise ValueError("A screened destination has no positive load")
+rhs = np.zeros((n, 2 * len(DEST)))
 for j, region in enumerate(DEST):
     rhs[:len(bus_rows), j] = headroom / headroom.sum() - down[region] / down[region].sum()
+    if screen_down[region].sum() > 0:
+        rhs[:len(bus_rows), len(DEST) + j] = (
+            headroom / headroom.sum() - screen_down[region] / screen_down[region].sum())
 for part in components.values():
     if np.max(np.abs(rhs[part].sum(axis=0))) > 1e-8:
         raise ValueError("An incremental transfer crosses disconnected AC islands")
@@ -163,7 +180,8 @@ H = ww[:, None] * (theta[aa] - theta[bb])
 # Omit weights from the browser payload after calculating sensitivities.
 packed = []
 for i, e in enumerate(edges):
-    packed.append([*e[:10], *[round(float(v), 10) for v in H[i]], e[11]])
+    packed.append([*e[:10], *[round(float(v), 10) for v in H[i, :len(DEST)]], e[11],
+                   *[round(float(v), 10) for v in H[i, len(DEST):]]])
 case = {r["key"]: r["value"] for r in read("case.csv")}
 # One static screening indicator per region. Count an AC line once per
 # incident region, including interregional lines. This is not event frequency.
@@ -181,6 +199,10 @@ model = {
     "frequency": num(case.get("freq_hz"), 60), "buses": buses, "edges": packed,
     "destinations": DEST, "sourceHeadroom": float(headroom.sum()),
     "allocationBasis": "thermal-down-v2", "regionalStress": stress,
+    "constraintScreen": {"basis": "local-replacement-v1",
+        "loadMW": [float(screen_loads[r].sum()) for r in DEST],
+        "downMW": [float(screen_down[r].sum()) for r in DEST],
+        "targets": ["수도권", "충청", "부산", "강원"]},
     "regionalDownward": {k: {**counts[k], "downMW": float(down[k].sum()),
         "loadMW": float(loads[k].sum()), "capMW": float(min(down[k].sum(), loads[k].sum()))}
         for k in DEST},
