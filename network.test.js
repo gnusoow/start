@@ -1,0 +1,39 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {validateModel,optimizeNetwork,REGIONS} from './network-engine.js';
+
+const model={schema:1,baseMva:100,destinations:REGIONS,sourceHeadroom:1000,
+  buses:[['A','호남',345,35,127],['B','수도권',345,37,127]],
+  edges:[[0,1,0,'test',345,.01,.1,100,10,20,.6,.4,.3,0]]};
+const scenario={surplus:100,congestion:0,demands:[100,100,100],price:100,
+  premium:10,peak:true,cost:20,fee:.3,hours:4,tariffOn:false,tarGen:1.92,
+  tarCap:2.44,tarOther:1.42,fixed:0};
+const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-6, a+' != '+b);
+test('rejects invalid model',()=>assert.throws(()=>validateModel({...model,schema:0})));
+test('balances power and respects line and source limits',()=>{
+  const r=optimizeNetwork(model,scenario);
+  assert.ok(r.net>0);near(r.source,r.totalDelivered+r.lineLoss+r.trafoLoss);
+  near(r.curtailed,r.source+r.waste);
+  assert.ok(r.source<=100+1e-6);
+  r.flows.forEach((f,i)=>assert.ok(Math.abs(f)<=r.limits[i]+1e-6));
+  near(r.net,r.value-r.generation-r.transit-r.tariff-r.fixed);
+});
+test('can choose no transfer',()=>{
+  for(const s of [{...scenario,surplus:0},{...scenario,price:0,premium:0,cost:200}])
+    near(optimizeNetwork(model,s).source,0);
+});
+test('per-line reservation limits transfers',()=>{
+  const r=optimizeNetwork(model,scenario,{0:100});
+  near(r.source,0);
+});
+test('existing overload cannot be worsened',()=>{
+  const m={...model,edges:[[0,1,0,'test',345,.01,.1,10,10,20,.6,.4,.3,0]]};
+  near(optimizeNetwork(m,scenario).source,0);
+});
+if(fs.existsSync('grid-model.json'))test('local model balance and all branch limits',()=>{
+  const m=JSON.parse(fs.readFileSync('grid-model.json','utf8'));
+  const r=optimizeNetwork(m,{...scenario,surplus:2500,congestion:20,demands:[1800,650,700],price:120.39,premium:30});
+  assert.ok(r.net>=0);near(r.source,r.totalDelivered+r.lineLoss+r.trafoLoss);
+  r.flows.forEach((f,i)=>assert.ok(Math.abs(f)<=r.limits[i]+1e-5));
+});
