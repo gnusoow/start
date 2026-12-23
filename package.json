@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "test": "node --test",
-    "start": "python -m http.server 8080"
+    "start": "python -m http.server 8080",
+    "preview": "node build-preview.mjs"
   }
 }
