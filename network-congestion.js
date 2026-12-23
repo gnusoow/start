@@ -15,14 +15,18 @@ export const CONSTRAINT_GROUPS = [
   {label:'신서천 화력 유출',pairs:[['서천','옥산'],['관창','청양']]},
   {label:'전북 내부',pairs:[['동군산','장항'],['동군산','군산']]}
 ];
-export function makeConstraintScreen(model) {
+export function makeConstraintScreen(model,sourceIndex=0) {
   const meta=model.constraintScreen;
   if(meta?.basis!=='local-replacement-v1'||!Array.isArray(meta.loadMW)||!Array.isArray(meta.downMW)||
      meta.loadMW.length!==4||meta.downMW.length!==4||
      ![...meta.loadMW,...meta.downMW].every(v=>Number.isFinite(v)&&v>=0)||
-     model.edges.some(e=>e.length<19||!e.slice(15,19).every(Number.isFinite)))return null;
+     !Number.isInteger(sourceIndex)||sourceIndex<0)return null;
+  const mode=meta.sourceModes?.[sourceIndex]??(sourceIndex===0?{label:'호남 전체 비례',headroomMW:model.sourceHeadroom}:null);
+  const offset=15+4*sourceIndex;
+  if(!mode||!Number.isFinite(mode.headroomMW)||mode.headroomMW<=0||
+     model.edges.some(e=>e.length<offset+4||!e.slice(offset,offset+4).every(Number.isFinite)))return null;
   // Replace the legacy sensitivity columns with local generation replacement.
-  const edges=model.edges.map(e=>{const c=[...e];for(let j=0;j<4;j++)c[10+j]=e[15+j];return c;});
+  const edges=model.edges.map(e=>{const c=[...e];for(let j=0;j<4;j++)c[10+j]=e[offset+j];return c;});
   const groups=CONSTRAINT_GROUPS.map(group=>{
     const matches=[],seen=new Set();
     for(const [from,to] of group.pairs)edges.forEach((e,i)=>{
@@ -35,7 +39,8 @@ export function makeConstraintScreen(model) {
       coefficients:Array.from({length:4},(_,j)=>matches.reduce((v,m)=>v+m.sign*edges[m.i][10+j],0)),
       baseline:matches.reduce((v,m)=>v+m.sign*edges[m.i][9],0)};
   });
-  return {model:{...model,edges},groups,loadMW:[...meta.loadMW],downMW:[...meta.downMW]};
+  return {model:{...model,edges,sourceHeadroom:mode.headroomMW},groups,
+    sourceLabel:mode.label,loadMW:[...meta.loadMW],downMW:[...meta.downMW]};
 }
 export function screenScenario(screen,requested,room) {
   if(!screen)return {demands:[0,0,0,0],corridorLimits:[]};
