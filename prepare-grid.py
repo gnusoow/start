@@ -159,12 +159,18 @@ for row in read("load.csv"):
                 num(row.get("const_i_p_mw")) + num(row.get("const_z_p_mw")))
 if any(v.sum() <= 0 for v in screen_loads.values()):
     raise ValueError("A screened destination has no positive load")
-rhs = np.zeros((n, 2 * len(DEST)))
+source_modes = [("호남 전체 비례", headroom)]
+for province in ("전라남도", "전북특별자치도", "광주광역시"):
+    values = headroom * np.array([r["region"] == province for r in bus_rows])
+    if values.sum() > 0:
+        source_modes.append((province, values))
+rhs = np.zeros((n, (1 + len(source_modes)) * len(DEST)))
 for j, region in enumerate(DEST):
     rhs[:len(bus_rows), j] = headroom / headroom.sum() - down[region] / down[region].sum()
-    if screen_down[region].sum() > 0:
-        rhs[:len(bus_rows), len(DEST) + j] = (
-            headroom / headroom.sum() - screen_down[region] / screen_down[region].sum())
+    for k, (_, source_values) in enumerate(source_modes):
+        if screen_down[region].sum() > 0:
+            rhs[:len(bus_rows), (1 + k) * len(DEST) + j] = (
+                source_values / source_values.sum() - screen_down[region] / screen_down[region].sum())
 for part in components.values():
     if np.max(np.abs(rhs[part].sum(axis=0))) > 1e-8:
         raise ValueError("An incremental transfer crosses disconnected AC islands")
@@ -202,6 +208,8 @@ model = {
     "constraintScreen": {"basis": "local-replacement-v1",
         "loadMW": [float(screen_loads[r].sum()) for r in DEST],
         "downMW": [float(screen_down[r].sum()) for r in DEST],
+        "sourceModes": [{"label": label, "headroomMW": float(values.sum())}
+                        for label, values in source_modes],
         "targets": ["수도권", "충청", "부산", "강원"]},
     "regionalDownward": {k: {**counts[k], "downMW": float(down[k].sum()),
         "loadMW": float(loads[k].sum()), "capMW": float(min(down[k].sum(), loads[k].sum()))}
