@@ -8,6 +8,20 @@ export const NODES = [
   { name: '영남권', x: 464, y: 329, type: 'sink' }
 ];
 export const SINKS = [2, 1, 4];
+export const MIX_DEFAULTS = {circuits:6, overheadR:.0315, overheadX:.390, cableR:.04, cableX:.12};
+// Regional equivalents only. National route shares are a proxy, not line measurements.
+export function calibrateLines(lines, record, config=MIX_DEFAULTS) {
+  if(!record || record.kv!==345) throw Error('345 kV 전국 통계가 필요합니다.');
+  const total=record.route.slice(0,3).reduce((a,v)=>a+(v||0),0);
+  if(!(total>0 && config.circuits>=1 && config.overheadX>0 && config.cableX>0 &&
+       config.overheadR>=0 && config.cableR>=0)) throw Error('보정값을 확인하세요.');
+  const overhead=(record.route[0]||0)/total, cable=1-overhead;
+  const zBase=345**2/BASE;
+  return lines.map(l=>({...l,
+    r:+((overhead*config.overheadR+cable*config.cableR)*l.km/(zBase*config.circuits)).toFixed(9),
+    x:+((overhead*config.overheadX+cable*config.cableX)*l.km/(zBase*config.circuits)).toFixed(9)
+  }));
+}
 export function defaultLines() {
   return [
     [0,1,2300,145,.0030,.080,30], [1,2,2200,165,.0035,.095,30],
