@@ -62,11 +62,13 @@ fieldset{border:0;border-top:1px solid var(--line);padding:12px 0 0;margin:17px 
           <label class="range-label" for="congestion">잔여 여유용량 제한 <output id="v-congestion"></output></label><input id="congestion" type="range" min="0" max="100" step="1" value="20">
           <small>기준 조류를 제외한 여유용량 중 사용할 수 없는 비율입니다.</small>
           <label class="select-label">구제 한도 산정<select id="capMode"><option value="data">자료 기반 감발 상한</option><option value="manual">직접 입력</option></select></label>
-          <p class="muted">모든 대상 권역을 함께 배분해 순편익을 최대화합니다.</p>
+          <p class="muted">모든 대상 권역을 함께 배분합니다. 우선 가중치를 켜면 순편익과 수요·혼잡 점수를 함께 고려합니다.</p>
+          <label class="check"><input id="priorityOn" type="checkbox" checked> 수요·혼잡 우선 가중치 적용</label>
+          <label class="select-label">최대 우선점수 환산값 (원/kWh) <input id="priorityValue" type="number" min="0" step="any" value="30"></label>
+          <small>30원은 정책 선호를 비교하는 가정값입니다. 실제 공급 가치와 구분합니다.</small>
           <label class="select-label">지도에서 확인할 수요지<select id="dispatchFocus"><option value="0" selected>수도권</option><option value="1">충청</option><option value="2">영남</option><option value="3">강원</option><option value="auto">점수 순 자동 표시</option></select></label>
           <small>선택은 지도 강조에만 적용됩니다. 다른 권역도 계속 함께 계산합니다.</small>
-          <label class="check"><input id="excludeMetro" type="checkbox"> 자동 지도 표시에서 수도권 제외</label>
-          <label class="range-label" for="demandWeight">수요 점수 비중 <output id="v-demandWeight">65%</output></label>
+          <label class="range-label" for="demandWeight">우선점수 중 수요 비중 <output id="v-demandWeight">65%</output></label>
           <input id="demandWeight" type="range" min="0" max="100" value="65">
           <label class="range-label" for="capShare">자료 상한 적용률 <output id="v-capShare">100%</output></label>
           <input id="capShare" type="range" min="0" max="100" step="1" value="100">
@@ -106,13 +108,13 @@ fieldset{border:0;border-top:1px solid var(--line);padding:12px 0 0;margin:17px 
       </aside>
     </div>
     <section class="panel results"><div class="eyebrow">REGIONAL PRIORITY</div><h2>수요지 우선순위</h2>
-      <p class="muted">2024년 연간 소비와 시험계통의 정적 혼잡 지표를 사용합니다. 실제 혼잡 발생 빈도 자료는 권역별로 비교할 수 있을 때만 입력하세요.</p>
+      <p class="muted">2025년 판매량, 발전량 대비 판매량 차이와 시험계통 혼잡 지표를 사용합니다. 연간 차이는 지역의 외부 전력 의존 대용값입니다. 실제 미공급량은 별도 자료가 필요합니다.</p>
       <label class="check"><input id="useObserved" type="checkbox"> 동일 연도의 혼잡 발생일 사용</label>
-      <label class="select-label">집계 연도 <input id="eventYear" type="number" min="1900" max="2100" value="2024"></label>
+      <label class="select-label">집계 연도 <input id="eventYear" type="number" min="1900" max="2100" value="2025"></label>
       <label class="select-label">발생일 자료 출처 <input id="eventSource" type="text" placeholder="자료명 또는 링크"></label>
-      <div class="table-wrap"><table><thead><tr><th>권역</th><th>연간 소비 GWh</th><th>기준 이용률 80% 이상</th><th>혼잡 발생일 입력</th><th>우선 점수</th><th>도달 MW</th></tr></thead><tbody id="priority-rows"></tbody></table></div>
+      <div class="table-wrap"><table><thead><tr><th>권역</th><th>2025 판매 GWh</th><th>연간 순수입 대용 TWh</th><th>기준 이용률 80% 이상</th><th>혼잡 발생일 입력</th><th>우선 점수</th><th>도달 MW</th></tr></thead><tbody id="priority-rows"></tbody></table></div>
       <p id="priority-note" class="muted"></p>
-      <p class="muted">출처 · <a href="https://kesis.keei.re.kr/pdfOpenG.es?bid=0001&amp;list_no=100&amp;seq=1#page=3" target="_blank" rel="noopener">KEEI 2024 광역시도별 전력소비</a> · <a href="https://www.me.go.kr/m/mob/board/read.do?boardId=1868570&amp;boardMasterId=939" target="_blank" rel="noopener">기후에너지환경부 전남 출력제어 기록</a></p>
+      <p class="muted">출처 · <a href="https://epsis.kpx.or.kr/epsisnew/selectEksaAscAsaChart.do?menuId=060405" target="_blank" rel="noopener">EPSIS 2025 판매전력량</a> · <a href="https://epsis.kpx.or.kr/epsisnew/selectEkgeGepGbaChart.do?menuId=060104" target="_blank" rel="noopener">EPSIS 지역별 발전량</a> · <a href="https://kenergyinsight.kr/supply" target="_blank" rel="noopener">2025 권역 집계 참고</a> · <a href="https://www.me.go.kr/m/mob/board/read.do?boardId=1868570&amp;boardMasterId=939" target="_blank" rel="noopener">기후에너지환경부 전남 출력제어 기록</a></p>
       <p class="muted">전남 재생에너지 출력제어는 2023년 2회, 2024년 27회, 2025년 82회로 발표됐습니다. 출력제어에는 수급 불균형 등 여러 원인이 포함될 수 있어 송전 혼잡 발생 횟수로 사용하지 않습니다.</p>
     </section>
     <section class="panel results"><div class="eyebrow">ECONOMICS</div><h2>권역별 전달과 비용</h2>
@@ -153,18 +155,24 @@ fieldset{border:0;border-top:1px solid var(--line);padding:12px 0 0;margin:17px 
       <div id="method-model" class="notice">계통 파일을 열면 자료별 수치가 표시됩니다.</div>
     </section>
     <section class="panel results"><h2>수요지 우선순위 산정</h2>
-      <p>2024년 KEEI 광역시도별 전력소비를 권역별로 합산했습니다. 수도권은 경기·서울·인천, 충청은 충남·충북·대전·세종, 영남은 경북·경남·울산·부산·대구입니다. 강원은 단독 권역입니다.</p>
-      <pre>수도권 = 143,302 + 50,352 + 25,964 = 219,618 GWh
-충청 = 50,037 + 27,567 + 10,170 + 4,152 = 91,926 GWh
-영남 = 43,733 + 36,578 + 31,919 + 21,851 + 16,747 = 150,828 GWh
-강원 = 16,688 GWh
-수요 지표 = 권역 소비 / 대상 권역 최대 소비
+      <p>2025년 EPSIS 시도별 판매량을 권역별로 합산했습니다. 수도권은 경기·서울·인천, 충청은 충남·충북·대전·세종, 영남은 경북·경남·울산·부산·대구입니다. 강원은 단독 권역입니다.</p>
+      <pre>수도권 판매 = 222,798.827 GWh
+충청 판매 = 91,466.341 GWh
+영남 판매 = 148,051.772 GWh
+강원 판매 = 16,427.302 GWh
+연간 순수입 대용 = max(0, 판매 TWh − 발전 TWh)
+발전량 권역 합계 근사 = 수도권 135.0, 충청 116.4, 영남 222.6, 강원 28.8 TWh
+수요 지표 = 0.5 × (판매 / 최대 판매) + 0.5 × (순수입 대용 / 최대 순수입 대용)
 정적 혼잡 지표 = 기준 이용률 80% 이상 AC 선로 수 / 해당 권역에 연결된 정격 보유 AC 선로 수
-우선 점수 = 100 × [w × 수요 지표 + (1 − w) × 혼잡 지표]</pre>
+우선 점수 = 100 × [w × 수요 지표 + (1 − w) × 혼잡 지표]
+우선점수 환산액 = Σ(도달 MW × 시간 × 1,000 × 점수/100 × 환산값)
+가중 목적값 = 추정 순편익 + 우선점수 환산액</pre>
       <p>80%와 기본 수요 비중 65%는 비교를 위한 가정입니다. 권역 간 선로는 양쪽 권역에 한 번씩 포함합니다. 정적 이용률은 한 시점의 시험계통 근사이며 실제 혼잡 빈도를 나타내지 않습니다. 사용자가 같은 연도의 권역별 혼잡 발생일과 출처를 입력하면 혼잡 지표에 발생일 / 연도 일수를 적용합니다. 발생일은 하루에 여러 번 발생해도 하루로 셉니다.</p>
-      <p>우선 점수는 비교와 지도 자동 표시를 위한 지표입니다. 배분은 모든 권역의 순편익과 선로 제약을 함께 고려합니다. 자동 지도 표시는 점수 순으로 도달량이 양수인 권역을 강조합니다. 수동 선택에서는 0 MW도 그대로 표시합니다.</p>
+      <p>연간 순수입 대용은 권역 발전량과 판매량의 차이에서 구한 양수 부분입니다. 발전량은 시도별 공개 수치를 0.1 TWh 단위로 합산한 근사입니다. 소내소비·손실·권역 내부 차이와 시간별 상황은 반영하지 못합니다. 미공급 전력량을 뜻하지 않습니다.</p>
+      <p><a href="https://www.kpx.or.kr/boardDownload.es?bid=0159&amp;list_no=78528&amp;seq=1#page=3" target="_blank" rel="noopener">전력거래소 수급 실적</a>에서 2025년 8월 최대수요는 약 96.0 GW였습니다. <a href="https://www.bok.or.kr/static/jslibrary/pdfjs/viewer.html?file=%2FfileSrc%2Fportal%2F9bd1a67a534949ef9c58cbf8d1fabb99%2F2%2Fad4cbc35d36b4d8fa010fd24d9207eff.pdf" target="_blank" rel="noopener">한국은행 데이터센터 전력 여건 연구</a>도 지역 수급차와 장래 접속 제약을 구분합니다. 전국 피크와 장래 전망은 권역별 실시간 부족량에 환산하지 않았습니다.</p>
+      <p>가중치를 켜면 선로 제약 안에서 가중 목적값을 탐색합니다. 30원/kWh는 정책 선호를 비교하는 최대 환산값의 가정입니다. 실제 수익에 합산하지 않으며, 추정 순편익이 음수인 배분은 선택하지 않습니다. 가중치를 끄면 순편익만 최대화합니다.</p>
       <p>전남의 출력제어 횟수는 2023년 2회, 2024년 27회, 2025년 82회입니다. 출력제어는 수급 균형 등 다른 원인도 포함하므로 권역별 송전 혼잡 횟수로 변환하지 않았습니다.</p>
-      <p><a href="https://kesis.keei.re.kr/pdfOpenG.es?bid=0001&amp;list_no=100&amp;seq=1#page=3" target="_blank" rel="noopener">KEEI 전력소비 자료</a> · <a href="https://www.me.go.kr/m/mob/board/read.do?boardId=1868570&amp;boardMasterId=939" target="_blank" rel="noopener">기후에너지환경부 전남 출력제어 자료</a></p>
+      <p><a href="https://epsis.kpx.or.kr/epsisnew/selectEksaAscAsaChart.do?menuId=060405" target="_blank" rel="noopener">EPSIS 판매전력량</a> · <a href="https://epsis.kpx.or.kr/epsisnew/selectEkgeGepGbaChart.do?menuId=060104" target="_blank" rel="noopener">EPSIS 발전량</a> · <a href="https://kenergyinsight.kr/supply" target="_blank" rel="noopener">2025 시도 수치와 권역 합산 참고</a> · <a href="https://www.me.go.kr/m/mob/board/read.do?boardId=1868570&amp;boardMasterId=939" target="_blank" rel="noopener">기후에너지환경부 전남 출력제어 자료</a></p>
     </section>
     <section class="panel results"><h2>값의 신뢰도 구분</h2>
       <div class="method-legend"><span class="tag actual">자료값</span> CSV 또는 공개 통계에 기록된 값
@@ -307,10 +315,12 @@ function optimizeNetwork(m, s, overrides={}) {
     return f+Math.max(0,e[7]-f)*(1-c);
   });
   const factors=REGIONS.map((_,i)=>s.price+(i===0&&s.peak?s.premium:0));
+  const weights=REGIONS.map((_,i)=>Math.max(0,Math.min(1,s.priorityWeights?.[i]??0)));
+  const priorityValue=Math.max(0,s.priorityValue??0);
   const genUnit=s.cost+(s.tariffOn?s.tarGen:0);
   const destUnit=REGIONS.map((_,i)=>s.tariffOn?(i===0?s.tarCap:s.tarOther):0);
   const hours=Math.max(0,s.hours), scale=1000*hours;
-  let best={net:0,source:0,delivered:REGIONS.map(()=>0),totalDelivered:0,loss:0,lineLoss:0,trafoLoss:0,
+  let best={net:0,objective:0,priorityBonus:0,source:0,delivered:REGIONS.map(()=>0),totalDelivered:0,loss:0,lineLoss:0,trafoLoss:0,
     value:0,generation:0,transit:0,tariff:0,fixed:0,shares:[1,0,0,0]};
   function ray(w) {
     if (w.some(v=>v < -1e-10)) return;
@@ -336,17 +346,26 @@ function optimizeNetwork(m, s, overrides={}) {
       hi=lo;
     }
     const valueUnit=w.reduce((a,v,i)=>a+v*factors[i],0);
+    const bonusUnit=priorityValue*w.reduce((a,v,i)=>a+v*weights[i],0);
     const tariffUnit=w.reduce((a,v,i)=>a+v*destUnit[i],0);
     const linear=(valueUnit-tariffUnit-fee-(1+A)*genUnit)*scale;
     const quadratic=B*genUnit*scale;
+    const weightedLinear=linear+bonusUnit*scale;
     const candidates=[hi];
-    if(quadratic>0) candidates.push(Math.max(0,Math.min(hi,linear/(2*quadratic))));
+    if(quadratic>0) {
+      candidates.push(Math.max(0,Math.min(hi,weightedLinear/(2*quadratic))));
+      const disc=linear*linear-4*quadratic*s.fixed;
+      if(disc>=0)for(const root of [(linear-Math.sqrt(disc))/(2*quadratic),(linear+Math.sqrt(disc))/(2*quadratic)])
+        if(root>0&&root<=hi)candidates.push(root);
+    } else if(linear>0&&s.fixed>0&&s.fixed/linear<=hi)candidates.push(s.fixed/linear);
     for(const t of candidates) {
       if(t<=1e-9) continue;
       const src=source(t), value=t*valueUnit*scale, generation=src*s.cost*scale;
       const transit=t*fee*scale, tariff=(src*(s.tariffOn?s.tarGen:0)+t*tariffUnit)*scale;
       const fixed=s.fixed, net=value-generation-transit-tariff-fixed;
-      if(net>best.net+1e-5) best={net,source:src,delivered:w.map(v=>v*t),totalDelivered:t,
+      const priorityBonus=t*bonusUnit*scale, objective=net+priorityBonus;
+      // Do not accept a financially loss-making transfer solely for the score.
+      if(net>=-1e-5&&objective>best.objective+1e-5) best={net,objective,priorityBonus,source:src,delivered:w.map(v=>v*t),totalDelivered:t,
         loss:src-t,lineLoss:0,trafoLoss:0,value,generation,transit,tariff,fixed,shares:[...w]};
     }
   }
@@ -384,12 +403,16 @@ function flowParts(edge, delta, delivered, mode='incremental', threshold=5, focu
   return parts.filter(p=>Math.abs(p.value)>=Math.max(0.001,threshold));
 }
 
-// Regional annual consumption, GWh, from KEEI 2024 provincial statistics.
-const ANNUAL_DEMAND = {수도권:219618,충청:91926,영남:150828,강원:16688};
+// 2025 provincial electricity sales, GWh, aggregated by region.
+const ANNUAL_DEMAND = {수도권:222798.827,충청:91466.341,영남:148051.772,강원:16427.302};
+// 2025 generation, TWh, rounded provincial figures aggregated by region.
+const ANNUAL_GENERATION = {수도권:135.0,충청:116.4,영남:222.6,강원:28.8};
 function rankRegions(regions, stress, options={}) {
-  const eligible=regions.map((region,index)=>({region,index}))
-    .filter(r=>!(options.excludeMetro&&r.index===0));
+  const eligible=regions.map((region,index)=>({region,index}));
+  const gaps=Object.fromEntries(eligible.map(r=>[r.region,
+    Math.max(0,(ANNUAL_DEMAND[r.region]||0)/1000-(ANNUAL_GENERATION[r.region]||0))]));
   const maxDemand=Math.max(1,...eligible.map(r=>ANNUAL_DEMAND[r.region]||0));
+  const maxGap=Math.max(1e-9,...Object.values(gaps));
   const days=options.days??365, counts=options.counts??[];
   const observed=!!options.useObserved&&eligible.every(r=>
     Number.isInteger(counts[r.index])&&counts[r.index]>=0&&counts[r.index]<=days);
@@ -398,7 +421,9 @@ function rankRegions(regions, stress, options={}) {
     const s=stress?.[r.region], ratio=s?.lines>0?s.high/s.lines:0;
     const pressure=observed?counts[r.index]/days:ratio;
     const demand=ANNUAL_DEMAND[r.region]||0;
-    return {...r,demand,ratio,pressure,observed,score:weight*demand/maxDemand+(1-weight)*pressure};
+    const importProxy=gaps[r.region], demandIndex=.5*demand/maxDemand+.5*importProxy/maxGap;
+    return {...r,demand,importProxy,demandIndex,ratio,pressure,observed,
+      score:weight*demandIndex+(1-weight)*pressure};
   }).sort((a,b)=>b.score-a.score||b.demand-a.demand||a.index-b.index);
 }
 
@@ -426,6 +451,8 @@ const canvas=$('map'),ctx=canvas.getContext('2d');
 const read=id=>{const v=Number($(id).value);return Number.isFinite(v)?Math.max(0,v):0;};
 function scenario(){return {surplus:read('surplus'),congestion:read('congestion'),
   demands:REGIONS.map((_,i)=>read('d'+i)),hours:read('hours'),price:read('price'),
+  priorityWeights:REGIONS.map((_,i)=>priority.find(p=>p.index===i)?.score??0),
+  priorityValue:$('priorityOn').checked?read('priorityValue'):0,
   premium:read('premium'),cost:read('cost')+read('variableOM'),fee:read('fee'),fixed:read('fixed'),
   peak:$('peak').checked,tariffOn:$('tariffOn').checked,tarGen:read('tarGen'),
   tarCap:read('tarCap'),tarOther:read('tarOther')};}
@@ -433,20 +460,21 @@ function row(label,value,total=false){return '<div class="result-row'+(total?' t
 function schedule(){if(!scheduled)scheduled=requestAnimationFrame(()=>{scheduled=0;calculate();});}
 function priorityOptions(){
   const year=Number($('eventYear').value), valid=Number.isInteger(year)&&year>=1900&&year<=2100;
-  return {excludeMetro:$('excludeMetro').checked,weight:read('demandWeight')/100,
+  return {weight:read('demandWeight')/100,
     useObserved:$('useObserved').checked&&valid&&!!$('eventSource').value.trim(),
     days:valid?(new Date(year,1,29).getMonth()===1?366:365):365,
     counts:REGIONS.map((_,i)=>{const v=$('event'+i).value;return v===''?NaN:Number(v);})};
 }
 $('priority-rows').innerHTML=REGIONS.map((r,i)=>'<tr id="priority-row'+i+'"><td>'+r+
-  '</td><td id="annual'+i+'"></td><td id="stress'+i+'"></td><td><input class="event-input" id="event'+i+
+  '</td><td id="annual'+i+'"></td><td id="gap'+i+'"></td><td id="stress'+i+'"></td><td><input class="event-input" id="event'+i+
   '" type="number" min="0" max="366" step="1" placeholder="일" aria-label="'+r+' 혼잡 발생일"></td><td id="score'+i+'"></td><td id="arrival'+i+'"></td></tr>').join('');
 function renderPriority(){
   const opts=priorityOptions();
   REGIONS.forEach((r,i)=>{
     const p=priority.find(x=>x.index===i), s=model.regionalStress?.[r];
     $('priority-row'+i).classList.toggle('priority-active',i===focusIndex);
-    $('annual'+i).textContent=fmt(ANNUAL_DEMAND[r],0);
+    $('annual'+i).textContent=fmt(ANNUAL_DEMAND[r],1);
+    $('gap'+i).textContent=fmt(p?.importProxy??0,1);
     $('stress'+i).textContent=s?.lines?fmt(100*s.high/s.lines)+'%':'자료 없음';
     $('score'+i).textContent=p?(priority.indexOf(p)+1)+'위 · '+fmt(100*p.score)+'점':'제외';
     $('arrival'+i).textContent=mw(result.delivered[i]);
@@ -456,8 +484,9 @@ function renderPriority(){
   const observed=priority[0]?.observed;
   $('priority-note').textContent=(observed?'입력한 발생일 / 해당 연도 일수':'시험계통 기준 이용률 80% 이상 선로 비율')+
     '을 혼잡 지표로 사용합니다. '+($('useObserved').checked&&!observed?'모든 대상 권역의 발생일과 출처를 입력해야 발생일을 사용합니다. ':'')+
-    '점수 = 수요 비중 × (권역 소비 / 최대 소비) + 혼잡 비중 × 혼잡 지표. '+
-    '수요 비중 '+fmt(opts.weight*100,0)+'%. 붉게 강조한 권역은 현재 지도 표시 대상입니다. 점수는 배분 계산에 영향을 주지 않습니다.';
+    '수요 지표는 판매량과 연간 순수입 대용값의 정규화 평균입니다. '+
+    '점수 = 수요 비중 × 수요 지표 + 혼잡 비중 × 혼잡 지표. '+
+    '수요 비중 '+fmt(opts.weight*100,0)+'%. 가중치를 켜면 점수가 배분에 반영됩니다.';
 }
 function applyCaps(){
   const auto=$('capMode').value==='data', share=read('capShare');
@@ -483,7 +512,8 @@ function renderMethod(){
   const s=scenario(), pairs=[
     ['잉여전력',mw(s.surplus)],['여유용량 제한',fmt(s.congestion)+'%'],
     ['한도 방식',$('capMode').value==='data'?'자료 기반 · '+fmt(read('capShare'),0)+'%':'직접 입력'],
-    ['배분 방식','전체 권역 순편익 최대화'],['지도 표시 대상',REGIONS[focusIndex]],
+    ['배분 방식',s.priorityValue>0?'전체 권역 가중 목적값 최대화':'전체 권역 순편익 최대화'],
+    ['우선점수 환산값',fmt(s.priorityValue,2)+' 원/kWh'],['지도 표시 대상',REGIONS[focusIndex]],
     ...REGIONS.map((r,i)=>[r+' 도달량',mw(result.delivered[i])]),
     ['지속 시간',fmt(s.hours)+' h'],['공급 가치',fmt(s.price,2)+' 원/kWh'],
     ['수도권 추가 가치',s.peak?fmt(s.premium,2)+' 원/kWh':'미적용'],
@@ -525,12 +555,13 @@ function calculate(){
   $('v-congestion').textContent=fmt(read('congestion'),0)+'%';
   $('tariff-fields').hidden=!$('tariffOn').checked;
   if(!model)return;
-  const s=scenario();
   try {
     const opts=priorityOptions();priority=rankRegions(REGIONS,model.regionalStress,opts);
+    const s=scenario();
     const dispatch=dispatchPriority(model,s,overrides,priority,$('dispatchFocus').value,optimizeNetwork);
     result=dispatch.result;focusIndex=dispatch.focusIndex;
   } catch(e){$('status').textContent=e.message;return;}
+  const s=scenario();
   $('m-surplus').textContent=mw(result.curtailed);
   $('m-delivered').textContent=mw(result.totalDelivered);
   $('m-loss').textContent=mw(result.lineLoss);
@@ -541,7 +572,8 @@ function calculate(){
     row(r,mw(result.delivered[i]))+'<div class="bar"><i style="width:'+Math.min(100,100*result.delivered[i]/Math.max(1,s.demands[i]))+'%"></i></div>').join('');
   $('cost-results').innerHTML='<h3>가치와 비용</h3>'+row('공급 가치',money(result.value))+
     row('추가 발전비',money(result.generation))+row('선로 이용비',money(result.transit))+
-    row('별도 이용요금',money(result.tariff))+row('고정비',money(result.fixed))+row('순편익',money(result.net),true);
+    row('별도 이용요금',money(result.tariff))+row('고정비',money(result.fixed))+row('추정 순편익',money(result.net),true)+
+    row('우선점수 환산액 · 가정',money(result.priorityBonus))+row('가중 목적값 · 환산',money(result.objective),true);
   $('balance').textContent='전력 수지 · 투입 '+mw(result.source)+' = 도달 '+mw(result.totalDelivered)+
     ' + 추가 선로 손실 '+mw(result.lineLoss)+' + 추가 변압기 손실 '+mw(result.trafoLoss)+
     '. 손실은 기준 대비 증감이며 음수는 기존 손실 감소를 뜻합니다. 잉여전력 중 투입하지 않은 양은 최종 미활용량입니다.';
@@ -759,14 +791,14 @@ function renderTable(){
 $('line-rows').onclick=e=>{const tr=e.target.closest('tr[data-i]');if(tr)select(Number(tr.dataset.i));};
 $('search').oninput=filterLines;
 $('prev').onclick=()=>{page--;renderTable();};$('next').onclick=()=>{page++;renderTable();};
-for(const id of [...Object.keys(defaults),'peak','tariffOn','capMode','dispatchFocus','excludeMetro','useObserved','eventYear','eventSource',...REGIONS.map((_,i)=>'event'+i)])$(id).addEventListener('input',schedule);
+for(const id of [...Object.keys(defaults),'peak','tariffOn','capMode','dispatchFocus','priorityOn','priorityValue','useObserved','eventYear','eventSource',...REGIONS.map((_,i)=>'event'+i)])$(id).addEventListener('input',schedule);
 $('flowMode').addEventListener('input',()=>{refreshFlow();drawBase();});
 $('flowThreshold').addEventListener('input',()=>{refreshFlow();drawBase();});
 $('reset-settings').onclick=()=>{
   for(const [id,v] of Object.entries(defaults))$(id).value=v;
   $('peak').checked=false;$('tariffOn').checked=true;
   $('capMode').value='data';$('dispatchFocus').value='0';
-  $('excludeMetro').checked=false;$('useObserved').checked=false;$('eventYear').value=2024;$('eventSource').value='';
+  $('priorityOn').checked=true;$('priorityValue').value=30;$('useObserved').checked=false;$('eventYear').value=2025;$('eventSource').value='';
   REGIONS.forEach((_,i)=>$('event'+i).value='');
   $('flowMode').value='incremental';$('flowThreshold').value=5;refreshFlow();drawBase();
   $('valuePreset').value='peak16';$('fuelPreset').value='renewable';valueNote();
