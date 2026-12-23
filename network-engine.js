@@ -25,10 +25,12 @@ export function optimizeNetwork(m, s, overrides={}) {
     return f+Math.max(0,e[7]-f)*(1-c);
   });
   const factors=REGIONS.map((_,i)=>s.price+(i===0&&s.peak?s.premium:0));
+  const weights=REGIONS.map((_,i)=>Math.max(0,Math.min(1,s.priorityWeights?.[i]??0)));
+  const priorityValue=Math.max(0,s.priorityValue??0);
   const genUnit=s.cost+(s.tariffOn?s.tarGen:0);
   const destUnit=REGIONS.map((_,i)=>s.tariffOn?(i===0?s.tarCap:s.tarOther):0);
   const hours=Math.max(0,s.hours), scale=1000*hours;
-  let best={net:0,source:0,delivered:REGIONS.map(()=>0),totalDelivered:0,loss:0,lineLoss:0,trafoLoss:0,
+  let best={net:0,objective:0,priorityBonus:0,source:0,delivered:REGIONS.map(()=>0),totalDelivered:0,loss:0,lineLoss:0,trafoLoss:0,
     value:0,generation:0,transit:0,tariff:0,fixed:0,shares:[1,0,0,0]};
   function ray(w) {
     if (w.some(v=>v < -1e-10)) return;
@@ -54,17 +56,26 @@ export function optimizeNetwork(m, s, overrides={}) {
       hi=lo;
     }
     const valueUnit=w.reduce((a,v,i)=>a+v*factors[i],0);
+    const bonusUnit=priorityValue*w.reduce((a,v,i)=>a+v*weights[i],0);
     const tariffUnit=w.reduce((a,v,i)=>a+v*destUnit[i],0);
     const linear=(valueUnit-tariffUnit-fee-(1+A)*genUnit)*scale;
     const quadratic=B*genUnit*scale;
+    const weightedLinear=linear+bonusUnit*scale;
     const candidates=[hi];
-    if(quadratic>0) candidates.push(Math.max(0,Math.min(hi,linear/(2*quadratic))));
+    if(quadratic>0) {
+      candidates.push(Math.max(0,Math.min(hi,weightedLinear/(2*quadratic))));
+      const disc=linear*linear-4*quadratic*s.fixed;
+      if(disc>=0)for(const root of [(linear-Math.sqrt(disc))/(2*quadratic),(linear+Math.sqrt(disc))/(2*quadratic)])
+        if(root>0&&root<=hi)candidates.push(root);
+    } else if(linear>0&&s.fixed>0&&s.fixed/linear<=hi)candidates.push(s.fixed/linear);
     for(const t of candidates) {
       if(t<=1e-9) continue;
       const src=source(t), value=t*valueUnit*scale, generation=src*s.cost*scale;
       const transit=t*fee*scale, tariff=(src*(s.tariffOn?s.tarGen:0)+t*tariffUnit)*scale;
       const fixed=s.fixed, net=value-generation-transit-tariff-fixed;
-      if(net>best.net+1e-5) best={net,source:src,delivered:w.map(v=>v*t),totalDelivered:t,
+      const priorityBonus=t*bonusUnit*scale, objective=net+priorityBonus;
+      // Do not accept a financially loss-making transfer solely for the score.
+      if(net>=-1e-5&&objective>best.objective+1e-5) best={net,objective,priorityBonus,source:src,delivered:w.map(v=>v*t),totalDelivered:t,
         loss:src-t,lineLoss:0,trafoLoss:0,value,generation,transit,tariff,fixed,shares:[...w]};
     }
   }
