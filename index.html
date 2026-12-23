@@ -16,11 +16,12 @@
     <div id="empty" class="notice">계통 자료를 열어 시작하세요. CSV에서 생성한 <b>grid-model.json</b>을 선택하면 이 브라우저에서만 처리합니다. 생성 방법은 아래 안내에 있습니다.</div>
     <section class="metrics" aria-label="계산 결과">
       <article><span>출력제어 잉여전력</span><strong id="m-surplus">—</strong><small>호남권 입력값</small></article>
-      <article><span>수요지 구제 도달량</span><strong id="m-delivered">—</strong><small>대상 권역 합계</small></article>
+      <article><span>수요지 대체 공급량</span><strong id="m-delivered">—</strong><small>활성 후보 합계</small></article>
       <article><span>추가 선로 손실량</span><strong id="m-loss">—</strong><small>기준 대비 변화</small></article>
       <article><span>최종 미활용량</span><strong id="m-waste">—</strong><small>잉여전력 − 투입량</small></article>
       <article class="profit"><span>추정 순편익</span><strong id="m-net">—</strong><small id="m-hours">설정 시간 기준</small></article>
     </section>
+    <div id="sensitivity-warning" class="notice" hidden>민감도 가정으로 기준 정격 초과 설비의 추가 조류를 허용했습니다. 실제 운전 가능량으로 해석할 수 없습니다.</div>
     <div class="workspace">
       <section class="panel map-panel">
         <div class="panel-head"><div><div class="eyebrow">NETWORK VIEW</div><h2>송전 계통 지도</h2></div>
@@ -38,30 +39,25 @@
       </section>
       <aside class="panel controls">
         <div class="eyebrow">SCENARIO</div><h2>시나리오 설정</h2>
-        <fieldset><legend>전력과 혼잡도</legend>
+        <fieldset><legend>잉여전력과 송전 여유</legend>
           <label class="range-label" for="surplus">호남권 잉여전력 <output id="v-surplus"></output></label><input id="surplus" type="range" min="0" max="6000" step="50" value="2500">
           <label class="range-label" for="congestion">잔여 여유용량 제한 <output id="v-congestion"></output></label><input id="congestion" type="range" min="0" max="100" step="1" value="20">
-          <small>기준 조류를 제외한 여유용량 중 사용할 수 없는 비율입니다.</small>
-          <label class="select-label">구제 한도 산정<select id="capMode"><option value="data">자료 기반 감발 상한</option><option value="manual">직접 입력</option></select></label>
-          <p class="muted">모든 대상 권역을 함께 배분합니다. 우선 가중치를 켜면 순편익과 수요·혼잡 점수를 함께 고려합니다.</p>
-          <label class="check"><input id="priorityOn" type="checkbox" checked> 수요·혼잡 우선 가중치 적용</label>
-          <label class="select-label">최대 우선점수 환산값 (원/kWh) <input id="priorityValue" type="number" min="0" step="any" value="30"></label>
-          <small>30원은 정책 선호를 비교하는 가정값입니다. 실제 공급 가치와 구분합니다.</small>
-          <label class="select-label">지도에서 확인할 수요지<select id="dispatchFocus"><option value="0" selected>수도권</option><option value="1">충청</option><option value="2">영남</option><option value="3">강원</option><option value="auto">점수 순 자동 표시</option></select></label>
-          <small>선택은 지도 강조에만 적용됩니다. 다른 권역도 계속 함께 계산합니다.</small>
-          <label class="range-label" for="demandWeight">우선점수 중 수요 비중 <output id="v-demandWeight">65%</output></label>
-          <input id="demandWeight" type="range" min="0" max="100" value="65">
-          <label class="range-label" for="capShare">자료 상한 적용률 <output id="v-capShare">100%</output></label>
-          <input id="capShare" type="range" min="0" max="100" step="1" value="100">
-          <small>발전기 최소출력 기준의 정적 상한입니다. 적용률은 민감도 설정입니다.</small>
-          <div class="fields" id="demands">
-            <label>수도권 구제 한도 (MW)<input id="d0" type="number" min="0" step="any" value="0"></label>
-            <label>충청 구제 한도 (MW)<input id="d1" type="number" min="0" step="any" value="0"></label>
-            <label>영남 구제 한도 (MW)<input id="d2" type="number" min="0" step="any" value="0"></label>
-            <label>강원 구제 한도 (MW)<input id="d3" type="number" min="0" step="any" value="0"></label>
-            <label>지속 시간 (h)<input id="hours" type="number" min="0" step="0.5" value="4"></label>
-          </div>
-          <small><a href="#methodology">권역별 한도 산정 과정 보기</a></small>
+          <small>기준 조류를 제외한 선로 여유 중 사용할 수 없는 비율입니다.</small>
+          <label>지속 시간 (h)<input id="hours" type="number" min="0" step="0.5" value="4"></label>
+          <label>기준 초과 선로 민감도 허용률 (%)<input id="overloadTolerance" type="number" min="0" max="100" step="0.5" value="0"></label>
+          <small>기준 초과 선로에만 추가 허용량을 가정합니다. 0%가 보수적 기본값입니다. 실제 안전 한도를 뜻하지 않습니다.</small>
+          <button id="sensitivity-example" type="button">2% 민감도 예시 적용</button>
+        </fieldset>
+        <fieldset><legend>수요측 제약 시나리오</legend>
+          <p class="muted">과거 수요측 유입 제약이 보고된 후보만 선택할 수 있습니다. 체크는 현재 혼잡이 확인됐다는 뜻이 아니라 해당 상황을 가정한다는 뜻입니다.</p>
+          <div id="constraint-inputs"></div>
+          <label class="select-label">지도 강조 수요지<select id="dispatchFocus"><option value="0">수도권</option><option value="2">부산</option><option value="auto">도달량 순</option></select></label>
+          <small>선택은 지도 표시만 바꿉니다. 충청·강원은 수요측 제약 근거가 부족해 배분에서 제외합니다.</small>
+        </fieldset>
+        <fieldset><legend>구간별 추가 조류 허용량</legend>
+          <p class="muted">과거 제약 구간을 기준으로 설정하는 시나리오입니다. 방향은 표에 설명한 가정이며 허용량은 실측값이 아닙니다.</p>
+          <div id="corridor-inputs" class="fields"></div>
+          <small><a href="#methodology">조사 자료와 계산 과정 보기</a></small>
         </fieldset>
         <fieldset><legend>가치와 비용</legend>
           <label class="select-label">공급 가치 기준<select id="valuePreset"></select></label>
@@ -88,15 +84,12 @@
         <button id="reset-settings" class="wide">설정 초기화</button>
       </aside>
     </div>
-    <section class="panel results"><div class="eyebrow">REGIONAL PRIORITY</div><h2>수요지 우선순위</h2>
-      <p class="muted">2025년 판매량, 발전량 대비 판매량 차이와 시험계통 혼잡 지표를 사용합니다. 연간 차이는 지역의 외부 전력 의존 대용값입니다. 실제 미공급량은 별도 자료가 필요합니다.</p>
-      <label class="check"><input id="useObserved" type="checkbox"> 동일 연도의 혼잡 발생일 사용</label>
-      <label class="select-label">집계 연도 <input id="eventYear" type="number" min="1900" max="2100" value="2025"></label>
-      <label class="select-label">발생일 자료 출처 <input id="eventSource" type="text" placeholder="자료명 또는 링크"></label>
-      <div class="table-wrap"><table><thead><tr><th>권역</th><th>2025 판매 GWh</th><th>연간 순수입 대용 TWh</th><th>기준 이용률 80% 이상</th><th>혼잡 발생일 입력</th><th>우선 점수</th><th>도달 MW</th></tr></thead><tbody id="priority-rows"></tbody></table></div>
-      <p id="priority-note" class="muted"></p>
-      <p class="muted">출처 · <a href="https://epsis.kpx.or.kr/epsisnew/selectEksaAscAsaChart.do?menuId=060405" target="_blank" rel="noopener">EPSIS 2025 판매전력량</a> · <a href="https://epsis.kpx.or.kr/epsisnew/selectEkgeGepGbaChart.do?menuId=060104" target="_blank" rel="noopener">EPSIS 지역별 발전량</a> · <a href="https://kenergyinsight.kr/supply" target="_blank" rel="noopener">2025 권역 집계 참고</a> · <a href="https://www.me.go.kr/m/mob/board/read.do?boardId=1868570&amp;boardMasterId=939" target="_blank" rel="noopener">기후에너지환경부 전남 출력제어 기록</a></p>
-      <p class="muted">전남 재생에너지 출력제어는 2023년 2회, 2024년 27회, 2025년 82회로 발표됐습니다. 출력제어에는 수급 불균형 등 여러 원인이 포함될 수 있어 송전 혼잡 발생 횟수로 사용하지 않습니다.</p>
+    <section class="panel results"><div class="eyebrow">CONSTRAINT SCREEN</div><h2>수요측 제약과 우회 제한</h2>
+      <p class="muted">과거 이력과 현재 제약은 다릅니다. 활성화한 후보에만 대체 공급을 허용하고, 다른 지역은 경유할 수 있습니다. 아래 MW는 제공 시험계통과 시나리오에서 계산됩니다.</p>
+      <div class="table-wrap"><table><thead><tr><th>지역</th><th>공개 이력</th><th>모델 부하 / 발전 감발 여지 MW</th><th>설정</th><th>대체 공급</th></tr></thead><tbody id="constraint-results"></tbody></table></div>
+      <p id="limit-note" class="notice"></p>
+      <div class="table-wrap"><table><thead><tr><th>제약 구간</th><th>이름 일치 선로 수</th><th>기준 방향 합계 MW</th><th>추가 변화 MW</th><th>허용 증가</th></tr></thead><tbody id="corridor-results"></tbody></table></div>
+      <p class="muted">구간 합계는 이름이 일치한 AC 선로의 부호 있는 합입니다. 실시간 계통운영 한계와 다릅니다. <a href="#methodology">조사 근거와 한계</a></p>
     </section>
     <section class="panel results"><div class="eyebrow">ECONOMICS</div><h2>권역별 전달과 비용</h2>
       <div class="result-grid"><div id="dest-results"></div><div id="cost-results"></div></div>
@@ -114,7 +107,7 @@
       <div class="source-list">
         <p><b>모선·지도</b> · 제공된 bus.csv의 이름, 권역, 전압, 위도·경도. 선은 모선 좌표를 직선으로 연결하며 실제 지상 경로를 나타내지 않습니다. 해안과 국경 배경은 <a href="https://www.naturalearthdata.com/downloads/50m-cultural-vectors/50m-admin-0-countries/" target="_blank" rel="noopener">Natural Earth 1:50m</a> 자료입니다.</p>
         <p><b>선로·변압기</b> · line.csv, trafo2w.csv, trafo3w.csv의 연결, R·X, 정격, 길이. 3권선은 별형 등가로 변환합니다. HVDC 표기 선로는 고정 연결로 표시하고 AC 조류 계산에서 제외합니다.</p>
-        <p><b>발전·수요</b> · gen.csv에서 선별한 호남 태양광·풍력의 여유출력과 수요권역 화력 후보의 감발 여지 비중으로 주입·인출을 분배합니다. load.csv는 권역별 상한 계산에 사용합니다. case.csv의 주파수와 버전을 사용합니다. 기준 각도는 bus.csv의 va_deg입니다.</p>
+        <p><b>발전·수요</b> · gen.csv의 호남 태양광·풍력 여유출력과 대상 지역 화력 감발 여지 비중으로 주입·인출을 분배합니다. load.csv는 권역별 상한 계산에 사용합니다. case.csv의 주파수와 버전을 사용합니다. 기준 각도는 bus.csv의 va_deg입니다.</p>
         <p><b>계산</b> · 100 MVA 기준을 가정한 선형 DC 조류와 PTDF를 사용합니다. 추가 손실은 R × (변경 조류² − 기준 조류²) / 100으로 계산합니다. 손실은 사후 보정하며 조류에 재주입하지 않습니다. 정격 MVA는 역률 1에서 MW 한도로 근사합니다.</p>
         <p><b>제약</b> · 기존 과부하는 악화시키지 않고, 혼잡도는 남은 여유용량을 줄입니다. HVDC 운전 변경, 전압·무효전력, 고장 시 안정도, 발전기 기동·램프 제약은 계산하지 않습니다. 권역 배분은 격자 탐색과 주변 재탐색의 근사해입니다.</p>
         <p><b>공급 가치</b> · 기본 123.65원/kWh는 2025년 육지 16시 시간대 연평균 SMP입니다. 4시 87.26, 11시 126.12, 연평균 112.73원/kWh도 같은 통계에서 가져왔습니다. 수도권만의 가격이나 확정 피크 가격은 아닙니다. 별도 수도권 추가 가치는 기본 0원입니다. 회피 연료비 선택은 SMP 대신 해당 발전원 연료비만 가치로 사용합니다. <a href="https://new.kpx.or.kr/boardDownload.es?bid=0089&amp;list_no=77105&amp;seq=3#page=49" target="_blank" rel="noopener">전력거래소 2025 전력시장 통계 1-2-2</a></p>
@@ -130,52 +123,44 @@
       <p>입력 자료, 추정 과정, 가정과 계산 결과를 확인합니다. 현재 시나리오 변경 사항도 아래에 반영됩니다.</p>
       <a class="navbtn" href="#simulator">시뮬레이터로 돌아가기</a></section>
     <section class="panel results"><h2>시스템 개요</h2>
-      <p>수도권·충청·영남·강원의 순편익을 함께 계산합니다. 지도에서 확인할 수요지 선택은 해당 권역의 도달량과 조류를 강조합니다. 제주와 호남 내부 거래는 현재 직류 운전 및 출발권역 제약으로 대상에서 제외됩니다.</p>
-      <p>호남권 태양광·풍력의 추가 출력을 가정하고, 다른 권역의 선별 발전기 출력을 같은 양만큼 줄이는 거래를 비교합니다. 계통 연결과 리액턴스로 추가 조류를 계산하고, 선로 여유와 비용을 고려해 권역별 배분을 탐색합니다.</p>
-      <p>구제 도달량은 이 대체 거래의 수요지 권역 배분량입니다. 실제 정전이나 미충족 수요의 측정값은 없습니다. 특정 선로로 전력을 강제 지정하는 기능도 없습니다.</p>
+      <p>호남권의 추가 재생에너지 출력을 사용하고, 수요측 제약 후보 권역의 기존 화력 출력을 줄이는 대체 공급을 검토합니다. 현재 수요가 실제로 미충족이라는 뜻은 아닙니다. 활성화하지 않은 지역은 목적지가 될 수 없으며, 물리적 조류는 해당 지역을 경유할 수 있습니다.</p>
+      <p>전력은 선로의 임피던스와 연결에 따라 분산됩니다. 지도는 경유 선로를 포함한 추가 조류를 보여줍니다. 특정 경로로 전류를 강제로 보내거나 실제 계통을 제어하지 않습니다.</p>
       <div id="method-model" class="notice">계통 파일을 열면 자료별 수치가 표시됩니다.</div>
     </section>
-    <section class="panel results"><h2>공개 자료로 본 수요와 병목</h2>
-      <p>2025년 연간 판매량과 발전량은 당시 17개 시도 기준입니다. 수도권은 서울·경기·인천, 충청은 대전·세종·충남·충북, 영남은 부산·대구·울산·경남·경북, 호남은 광주·전남·전북입니다. 발전량은 약 0.1 TWh 단위로 표시했습니다.</p>
-      <div class="table-wrap"><table class="method-table"><thead><tr><th>권역</th><th>판매 TWh</th><th>전국 비중</th><th>발전 TWh</th><th>발전 − 판매 TWh</th></tr></thead><tbody>
-        <tr><td>수도권</td><td>222.8</td><td>40.6%</td><td>135.0</td><td>−87.8</td></tr>
-        <tr><td>영남</td><td>148.1</td><td>26.9%</td><td>222.6</td><td>+74.5</td></tr>
-        <tr><td>충청</td><td>91.5</td><td>16.6%</td><td>116.4</td><td>+24.9</td></tr>
-        <tr><td>호남</td><td>64.4</td><td>11.7%</td><td>88.3</td><td>+23.8</td></tr>
-        <tr><td>강원</td><td>16.4</td><td>3.0%</td><td>28.8</td><td>+12.4</td></tr>
-        <tr><td>제주</td><td>6.2</td><td>1.1%</td><td>4.6</td><td>−1.7</td></tr>
+    <section class="panel results"><h2>공개 자료로 확인한 제약</h2>
+      <p>대한상의 SGI 2024년 보고서 표 6은 전력거래소 자료를 인용해 8개 제약 개소를 정리했습니다. 과거 관리 대상의 목록이며, 지금 모든 개소에서 혼잡이 발생한다는 의미는 없습니다.</p>
+      <div class="table-wrap"><table class="method-table"><thead><tr><th>구분</th><th>보고된 선로 예시</th><th>해석과 적용</th></tr></thead><tbody>
+        <tr><td>수도권 융통</td><td>신중부–신안성, 신태백–신가평, 아산–화성 등</td><td>수요측 유입 제약 후보</td></tr>
+        <tr><td>인천 유출</td><td>신김포–서/신인천, 가정–신가좌</td><td>유출 제약 · 인천의 미충족 수요 근거 아님</td></tr>
+        <tr><td>호남–충청 융통</td><td>신옥천–세종, 청양–신탕정</td><td>통과 구간 제약 · 충청 추가 수요로 판정하지 않음</td></tr>
+        <tr><td>부산 유입</td><td>고리–신양산, 신울산–북부산 등</td><td>수요측 유입 제약 후보</td></tr>
+        <tr><td>충청 내부</td><td>아산–예산</td><td>방향과 수요측 부족 여부 미확인</td></tr>
+        <tr><td>신서천 화력 유출</td><td>서천–옥산, 관창–청양</td><td>발전지 유출 제약</td></tr>
+        <tr><td>전북 내부</td><td>동군산–장항, 동군산–군산</td><td>내부 제약 · 수요측 부족 여부 미확인</td></tr>
+        <tr><td>제주 HVDC 유입</td><td>해남–제주, 진도–서제주</td><td>직류 운전 고정으로 배분 대상 제외</td></tr>
       </tbody></table></div>
-      <p>전국 판매량 549.4 TWh 대비 비중입니다. 발전과 판매의 차이에는 소내소비·송배전 손실 등이 섞이며 권역 내부 수급 차이와 시간대별 상황은 가려집니다. 음수는 정전이나 실제 미공급량을 뜻하지 않습니다.</p>
-      <h3>송전 제약과 접속 제약</h3>
-      <p><a href="https://www.ebn.co.kr/externalArticle/hanwhatotal/view.html?idxno=1726788" target="_blank" rel="noopener">나경원 의원실 자료를 인용한 보도</a>는 수도권 방향 주요 송전망의 혼잡 시간을 2024년 5,751시간, 2025년 4,864시간으로 보도했습니다. 보도된 연평균 5,256시간은 두 연도 수치의 단순평균 5,307.5시간과 달라 원자료 확인이 필요합니다. 연도별 비율은 각각 약 65.5%, 55.5%입니다. 다른 권역과 같은 기준으로 비교할 공개 시간자료는 확인하지 못했습니다.</p>
-      <p><a href="https://www.cbrekorea.com/press-releases/korea-data-center-investment" target="_blank" rel="noopener">CBRE 코리아</a>와 <a href="https://www.ai-dc.co.kr/research/2026-korea-data-center-development-permit-power-census" target="_blank" rel="noopener">상세 집계</a>에 따르면 2026년 3월 누적 수도권 데이터센터 기술검토 522건·33,592 MW 중 1차 공급불가는 279건·18,050 MW였습니다. 1차 공급가능은 243건·15,542 MW이며, 본심사 상정 24건 중 최종 공급가능은 10건·1,010 MW입니다. 전체 대비 1.9%는 기준일 누적 도달 비율입니다. 미상정 건이 모두 탈락한 것은 아닙니다.</p>
-      <h3>출력제어량과 지역 차이</h3>
-      <div class="table-wrap"><table class="method-table"><thead><tr><th>2025년 상반기 권역</th><th>추정 출력제어량 MWh</th></tr></thead><tbody>
-        <tr><td>호남</td><td>78,539</td></tr><tr><td>영남</td><td>58,782</td></tr><tr><td>충청</td><td>16,758</td></tr><tr><td>영동</td><td>10,254</td></tr><tr><td>수도권</td><td>44</td></tr>
+      <p>전력거래소의 2026년 10월 설명자료는 수도권 하계 융통 한계량을 2024년 13.3 GW, 2025년 14.3 GW, 2026년 17.9 GW로 제시합니다. 계절 운영계획 한계량이며 실시간 여유량이 아닙니다. 화면의 이름 일치 선로 합계는 직류 연결과 실제 운영 산식을 완전히 재현하지 않아 이 값을 그대로 적용하지 않습니다. <a href="https://kpx.or.kr/boardDownload.es?bid=0042&amp;list_no=78430&amp;seq=1#page=5">전력거래소 설명자료</a></p>
+      <p>수도권 주요 7개 송전망의 과부하로 보도된 시간은 2024년 5,751시간, 2025년 4,864시간입니다. 보도된 2년 평균 5,256시간은 두 수치의 단순평균 5,307.5시간과 달라 평균을 적용하지 않았습니다. 다른 권역에 같은 기준의 연간 시간을 확인하지 못해 전국 빈도 순위는 산출하지 않았습니다.</p>
+      <p>2026년 11월 에너지공단 브리핑은 2025년 상반기 육지 출력제어 164 GWh, 호남·동해안 등을 포함한 계통관리 변전소 189곳을 정리했습니다. 출력제어에는 전국 수급 불균형과 국지적 송전 제약이 함께 포함될 수 있습니다. 2026년 수도권 데이터센터 신청 601곳 중 적기 공급 가능 40곳은 향후 접속 계획 수치입니다.</p>
+      <h3>수요 규모 비교</h3>
+      <div class="table-wrap"><table class="method-table"><thead><tr><th>권역</th><th>2025 판매 TWh</th><th>전국 비중</th><th>발전 − 판매 TWh</th></tr></thead><tbody>
+        <tr><td>수도권</td><td>222.8</td><td>40.6%</td><td>−87.8</td></tr>
+        <tr><td>영남</td><td>148.1</td><td>26.9%</td><td>+74.5</td></tr>
+        <tr><td>충청</td><td>91.5</td><td>16.6%</td><td>+24.9</td></tr>
+        <tr><td>호남</td><td>64.4</td><td>11.7%</td><td>+23.8</td></tr>
+        <tr><td>강원</td><td>16.4</td><td>3.0%</td><td>+12.4</td></tr>
       </tbody></table></div>
-      <p><a href="https://www.motir.go.kr/attach/down/095a2dda9c864e1d90d751f7668a1117/61a63bb5d8d217cac1ed1ef6028dc0a9/9a9db098b587ee18b321c826f3707a49#page=4" target="_blank" rel="noopener">산업통상자원부 2025년 9월 자료</a>의 원전·태양광·풍력·기타연료 추정 제어량을 합산했습니다. 제주는 자료 범위에서 제외됩니다. 영동은 강원 전체와 경계가 다릅니다. 출력제어에는 전국 수급 불균형 등도 포함됩니다. 이 수치만으로 해당 권역의 송전 혼잡 횟수나 수요 부족량을 알 수 없습니다.</p>
-      <p>판매량은 수요 규모, 접속 심사는 신규 사업의 접속 제약, 출력제어는 감발 규모를 보여줍니다. 각 지표의 단위와 시점이 달라 서로 합산하지 않습니다. 실제 배분에는 같은 시간대의 부하·발전·선로 여유와 대체 발전비가 필요합니다.</p>
-      <p><a href="https://epsis.kpx.or.kr/epsisnew/selectEksaAscAsaChart.do?menuId=060405" target="_blank" rel="noopener">EPSIS 판매량</a> · <a href="https://epsis.kpx.or.kr/epsisnew/selectEkgeGepGbaChart.do?menuId=060104" target="_blank" rel="noopener">EPSIS 발전량</a> · <a href="https://koreafacts.org/%EC%A0%84%EB%A0%A5-%ED%8C%90%EB%A7%A4%EB%9F%89/" target="_blank" rel="noopener">시도별 판매량 확인표</a></p>
-    </section>
-    <section class="panel results"><h2>수요지 우선순위 산정</h2>
-      <p>2025년 EPSIS 시도별 판매량을 권역별로 합산했습니다. 수도권은 경기·서울·인천, 충청은 충남·충북·대전·세종, 영남은 경북·경남·울산·부산·대구입니다. 강원은 단독 권역입니다.</p>
-      <pre>수도권 판매 = 222,798.827 GWh
-충청 판매 = 91,466.341 GWh
-영남 판매 = 148,051.772 GWh
-강원 판매 = 16,427.302 GWh
-연간 순수입 대용 = max(0, 판매 TWh − 발전 TWh)
-발전량 권역 합계 근사 = 수도권 135.0, 충청 116.4, 영남 222.6, 강원 28.8 TWh
-수요 지표 = 0.5 × (판매 / 최대 판매) + 0.5 × (순수입 대용 / 최대 순수입 대용)
-정적 혼잡 지표 = 기준 이용률 80% 이상 AC 선로 수 / 해당 권역에 연결된 정격 보유 AC 선로 수
-우선 점수 = 100 × [w × 수요 지표 + (1 − w) × 혼잡 지표]
-우선점수 환산액 = Σ(도달 MW × 시간 × 1,000 × 점수/100 × 환산값)
-가중 목적값 = 추정 순편익 + 우선점수 환산액</pre>
-      <p>80%와 기본 수요 비중 65%는 비교를 위한 가정입니다. 권역 간 선로는 양쪽 권역에 한 번씩 포함합니다. 정적 이용률은 한 시점의 시험계통 근사이며 실제 혼잡 빈도를 나타내지 않습니다. 사용자가 같은 연도의 권역별 혼잡 발생일과 출처를 입력하면 혼잡 지표에 발생일 / 연도 일수를 적용합니다. 발생일은 하루에 여러 번 발생해도 하루로 셉니다.</p>
-      <p>연간 순수입 대용은 권역 발전량과 판매량의 차이에서 구한 양수 부분입니다. 발전량은 시도별 공개 수치를 0.1 TWh 단위로 합산한 근사입니다. 소내소비·손실·권역 내부 차이와 시간별 상황은 반영하지 못합니다. 미공급 전력량을 뜻하지 않습니다.</p>
-      <p><a href="https://www.kpx.or.kr/boardDownload.es?bid=0159&amp;list_no=78528&amp;seq=1#page=3" target="_blank" rel="noopener">전력거래소 수급 실적</a>에서 2025년 8월 최대수요는 약 96.0 GW였습니다. <a href="https://www.bok.or.kr/static/jslibrary/pdfjs/viewer.html?file=%2FfileSrc%2Fportal%2F9bd1a67a534949ef9c58cbf8d1fabb99%2F2%2Fad4cbc35d36b4d8fa010fd24d9207eff.pdf" target="_blank" rel="noopener">한국은행 데이터센터 전력 여건 연구</a>도 지역 수급차와 장래 접속 제약을 구분합니다. 전국 피크와 장래 전망은 권역별 실시간 부족량에 환산하지 않았습니다.</p>
-      <p>가중치를 켜면 선로 제약 안에서 가중 목적값을 탐색합니다. 30원/kWh는 정책 선호를 비교하는 최대 환산값의 가정입니다. 실제 수익에 합산하지 않으며, 추정 순편익이 음수인 배분은 선택하지 않습니다. 가중치를 끄면 순편익만 최대화합니다.</p>
-      <p>전남의 출력제어 횟수는 2023년 2회, 2024년 27회, 2025년 82회입니다. 출력제어는 수급 균형 등 다른 원인도 포함하므로 권역별 송전 혼잡 횟수로 변환하지 않았습니다.</p>
-      <p><a href="https://epsis.kpx.or.kr/epsisnew/selectEksaAscAsaChart.do?menuId=060405" target="_blank" rel="noopener">EPSIS 판매전력량</a> · <a href="https://epsis.kpx.or.kr/epsisnew/selectEkgeGepGbaChart.do?menuId=060104" target="_blank" rel="noopener">EPSIS 발전량</a> · <a href="https://kenergyinsight.kr/supply" target="_blank" rel="noopener">2025 시도 수치와 권역 합산 참고</a> · <a href="https://www.me.go.kr/m/mob/board/read.do?boardId=1868570&amp;boardMasterId=939" target="_blank" rel="noopener">기후에너지환경부 전남 출력제어 자료</a></p>
+      <p>EPSIS 시도별 2025년 판매량과 발전량을 권역으로 합산한 근사입니다. 발전·판매 차이에는 손실 등이 포함되고, 연간 수치는 시간대별 부족량과 다릅니다. 영남 전체의 수요를 부산의 수요로 간주하지 않습니다. <a href="https://epsis.kpx.or.kr/epsisnew/selectEksaAscAsaChart.do?menuId=060405">EPSIS 판매량</a> · <a href="https://epsis.kpx.or.kr/epsisnew/selectEkgeGepGbaChart.do?menuId=060104">EPSIS 발전량</a></p>
+      <p>출처 · <a href="https://sgi.korcham.net/Service/PublicData/appl/SgiDetail.asp?nKey=501&amp;pageno=1&amp;searchword=">대한상의 SGI 보고서 표 6</a> · <a href="https://www.kepco.co.kr/KEPCO_FILE/html/2025_06/story02.html">한전 2025 출력제어 사유</a> · <a href="https://www.hankyung.com/article/202610053316i">2026 수도권 송전망 보도</a> · <a href="https://www.energy.or.kr/energy_issue/mail_vol305/pdf/issue_408_01_all.pdf">에너지공단 2026.11 브리핑</a></p>
+      <h3>배분 조건</h3>
+      <p>수도권·부산은 유입 제약 이력이 있는 후보입니다. 충청과 강원은 수요측 제약 근거가 확인되지 않아 목적지에서 제외합니다. 부산도 시험계통에 감발 가능한 지역 화력이 없으면 배분하지 않습니다. 모든 활성 여부와 추가 허용량은 현재 계통 자료로 검증해야 합니다.</p>
+      <pre>대상 상한 = min(입력한 대체 수요 상한, 지역 부하, 지역 화력 감발 여지)
+비활성 또는 근거 없는 대상의 상한 = 0
+구간 변화 = Σ(구간 방향 × 선로 PTDF × 대상 대체 공급량)
+구간 변화 ≤ 입력한 방향별 추가 허용량
+선로별 |기준 조류 + 추가 조류| ≤ 허용 조류
+순편익 = 공급 가치 − 발전비 − 망 요금 − 추가 거리비 − 고정비</pre>
+      <p>구간은 자료의 모선 이름과 보고서 선로 이름을 대조해 연결합니다. 일치하지 않는 선로와 HVDC는 합계에서 빠집니다. 구간별 방향은 보고서에 명시된 유출·유입을 참고한 가정이며, 내부 구간의 방향은 가정입니다. 허용량은 기준 대비 증가량입니다. 실제 계통의 전압·고장 안정도 한계는 별도 확인이 필요합니다.</p>
     </section>
     <section class="panel results"><h2>값의 신뢰도 구분</h2>
       <div class="method-legend"><span class="tag actual">자료값</span> CSV 또는 공개 통계에 기록된 값
@@ -187,26 +172,20 @@
         <tr><td>주파수·기준 용량</td><td>주파수는 case.csv, 100 MVA는 GIST 논문 참고</td><td>자료값·가정값</td></tr>
         <tr><td>기준 조류·추가 조류·손실</td><td>위상각, R·X, 선로 연결을 이용한 DC 근사</td><td>추정값</td></tr>
         <tr><td>출력제어 잉여·지속 시간·혼잡 제한</td><td>화면에서 조절하는 시나리오</td><td>가정값</td></tr>
-        <tr><td>구제 한도</td><td>선별 발전기의 현재 출력과 최소출력, 지역 부하</td><td>추정값</td></tr>
+        <tr><td>대체 공급 한도</td><td>선별 발전기 감발 여지, 지역 부하와 입력 상한의 최솟값</td><td>추정값</td></tr>
         <tr><td>공급 가치·연료비·망 요금</td><td>과거 SMP·연료비·요금표를 시나리오 대용값으로 적용</td><td>자료값·추정값</td></tr>
         <tr><td>추가 가치·변동 운영비·거리비·고정비</td><td>기본 0, 계약과 근거가 있을 때 입력</td><td>가정값</td></tr>
       </tbody></table></div>
     </section>
-    <section class="panel results"><h2>권역별 구제 한도 산정</h2>
-      <p>운전 중인 발전기 중 이름에 LNG, 가스, 복합, 석탄, 화력, 기력, 유연탄이 포함된 후보를 선별합니다. 원전·재생에너지·수력 등 제외 키워드가 있는 후보는 제외합니다. 최소출력이 양수이고 현재 출력이 최소출력 이상인 후보를 사용합니다.</p>
-      <pre>발전기 감발 여지 Dᵢ = max(0, 현재 출력 Pᵢ − 최소출력 Pminᵢ)
-권역 감발 여지 Dᵣ = Σ Dᵢ
-권역 부하 Lᵣ = Σ max(0, p_mw + const_i_p_mw + const_z_p_mw)
-자료 기반 상한 Cᵣ = min(Dᵣ, Lᵣ)
-적용 한도 = Cᵣ × 자료 상한 적용률 / 100</pre>
-      <div class="table-wrap"><table class="method-table"><thead><tr><th>권역</th><th>후보 / 사용</th><th>모델 부하 MW</th><th>감발 여지 MW</th><th>자료 상한 MW</th><th>현재 한도 MW</th></tr></thead><tbody id="method-caps"><tr><td colspan="6">계통 파일을 열어 주세요.</td></tr></tbody></table></div>
-      <p>이름 기반 선별에는 오분류와 누락 가능성이 있습니다. 감발 속도, 열공급 의무, 예비력, 최소운전시간, 시간별 운전계획을 확인하지 못해 선별된 발전기의 정적 여지로만 해석해야 합니다. 적용률 100%는 기술적 여지를 전부 사용할 수 있다는 가정입니다. 50%는 민감도 비교 예시입니다. 부하는 정격 전압에서 p_mw와 정전류·정임피던스 성분을 더합니다.</p>
-      <p>이름에 태양광·풍력·solar·wind·photovoltaic·PV가 포함된 호남 운전 발전기를 추가 출력 후보로 사용합니다. 정격 여유는 실제 발전 가능한 출력제어량과 다를 수 있습니다.</p>
-      <p>모델은 호남권의 태양광·풍력 명칭 후보에서 양의 정격 여유를 계산해 추가 출력 상한으로 사용합니다. 실제 출력제어량은 별도 입력합니다. 수요지 인출은 선별 발전기의 감발 여지 비중으로 분배합니다.</p>
-      <pre>호남권 추가 출력 상한 = Σ max(0, Pmaxᵢ − Pᵢ)
-투입 상한 = min(입력 잉여전력, 호남권 추가 출력 상한)
-주입 비중 = 호남권 발전기 여유 / 호남권 여유 합계
-인출 비중 = 권역 발전기 감발 여지 / 권역 감발 여지 합계</pre>
+    <section class="panel results"><h2>대체 공급 한도와 기준 초과</h2>
+      <p>모선별 부하와 운전 중 화력 후보의 현재 출력·최소출력을 사용합니다. 부산은 부산광역시 모선만 포함합니다. 이름으로 발전원을 분류하므로 오분류가 가능하며, 기동·램프·예비력은 반영하지 않습니다.</p>
+      <pre>화력 감발 여지 Dᵢ = max(0, 현재 출력 Pᵢ − 최소출력 Pminᵢ)
+지역 대체 상한 = min(지역 부하 합, 선별 화력의 Dᵢ 합, 사용자 입력 상한)
+주입 비중 = 호남 재생에너지 정격 여유 비중
+인출 비중 = 대상 지역 화력 감발 여지 비중
+허용 조류 = |F₀| + max(0, 정격 − |F₀|) × (1 − 제한율)
+기준 초과 선로 민감도 추가분 = 정격 × 허용률</pre>
+      <p>민감도 0%에서는 기준 초과 설비를 더 악화시키지 않습니다. 기준 조류는 시험계통 위상각과 임피던스에서 계산되어 정격을 초과할 수 있습니다. 2% 예시는 이러한 가정의 영향을 확인하는 용도이며 실제 운전 허용을 의미하지 않습니다.</p>
     </section>
     <section class="panel results"><h2>조류와 손실 계산</h2>
       <p>기준 용량 S = 100 MVA를 가정합니다. 각도는 라디안으로 변환하고, 3권선 변압기는 쌍별 임피던스에서 별형 등가를 구성합니다. 직류 연결의 변화량은 0으로 둡니다.</p>
@@ -236,7 +215,7 @@ R도 같은 방식으로 변환합니다.</pre>
 추가 거리비 = Σ(|ΔFᵢ| × 길이 km / 100) × 거리 단가 × h × 1,000
 순편익 = 공급 가치 − 발전비 − 망 요금 − 추가 거리비 − 고정비</pre>
       <p>선택한 SMP 또는 회피 연료비를 모든 수요 권역에 적용합니다. 별도 수도권 추가 가치는 선택 적용합니다. 회피 연료비는 전체 회피 비용의 일부를 대용합니다. 망 요금은 계약 사례이며 사회적 비용 분석에서는 이전지출일 수 있습니다.</p>
-      <p>권역 배분 비율을 격자로 탐색하고 최선 주변을 세분화합니다. 각 배분에서 선로 한도와 투입 한도를 확인하고 순편익을 비교합니다. 무전송 순편익은 0원입니다. 전역 최적해는 보장하지 않습니다.</p>
+      <p>활성 수요측 후보의 배분 비율을 격자로 탐색하고 최선 주변을 세분화합니다. 각 배분에서 선로 한도와 투입 한도를 확인하고 순편익을 비교합니다. 무전송 순편익은 0원입니다. 전역 최적해는 보장하지 않습니다.</p>
       <pre>최대화 대상 = 순편익
 제약 0 ≤ 도달량ᵣ ≤ 권역 한도ᵣ
 Σ 도달량 + Δ손실 ≤ min(잉여전력, 호남 정격 여유)
@@ -254,7 +233,7 @@ R도 같은 방식으로 변환합니다.</pre>
         <tr><td>발전 연료비</td><td>태양광·풍력 0, 원자력 6.40, 유연탄 66.89, LNG 120.57원/kWh. 화력·원전은 2025년 9월 자료입니다.</td><td>자료값·추정값</td></tr>
         <tr><td>망 사용량 요금</td><td>비수도권 발전 1.92, 수도권 수요 2.44, 기타 수요 1.42원/kWh. 한전 요금표 사례를 적용하며 계약별 확인이 필요합니다.</td><td>자료값 → 추정값</td></tr>
         <tr><td>변동 운영비·거리비·고정비</td><td>기본 0. 추가 비용이 확인되면 직접 입력합니다. 망 요금의 기본요금은 계약전력과 월별 조건을 확인해 반영합니다.</td><td>가정값</td></tr>
-        <tr><td>시나리오 설정</td><td>잉여 2,500 MW, 지속 4시간, 잔여 여유용량 제한 20%, 자료 상한 적용률 100%가 초기 설정입니다.</td><td>가정값</td></tr>
+        <tr><td>시나리오 설정</td><td>잉여 2,500 MW, 지속 4시간, 잔여 여유용량 제한 20%, 기준 초과 허용률 0%가 초기 설정입니다.</td><td>가정값</td></tr>
       </tbody></table></div>
     </section>
     <section class="panel sources"><h2>자료와 추정 근거</h2>
