@@ -62,9 +62,10 @@ fieldset{border:0;border-top:1px solid var(--line);padding:12px 0 0;margin:17px 
           <label class="range-label" for="congestion">잔여 여유용량 제한 <output id="v-congestion"></output></label><input id="congestion" type="range" min="0" max="100" step="1" value="20">
           <small>기준 조류를 제외한 여유용량 중 사용할 수 없는 비율입니다.</small>
           <label class="select-label">구제 한도 산정<select id="capMode"><option value="data">자료 기반 감발 상한</option><option value="manual">직접 입력</option></select></label>
-          <label class="select-label">배분 대상<select id="dispatchFocus"><option value="auto">근거 점수 순 자동 선택</option><option value="all">전체 권역 순편익 최대화</option><option value="0">수도권만</option><option value="1">충청만</option><option value="2">영남만</option><option value="3">강원만</option></select></label>
-          <small>자동 선택은 점수 순으로 공급 가능한 권역 하나를 선택합니다. 전체 권역은 순편익을 기준으로 함께 배분합니다.</small>
-          <label class="check"><input id="excludeMetro" type="checkbox"> 자동 선택에서 수도권 제외</label>
+          <p class="muted">모든 대상 권역을 함께 배분해 순편익을 최대화합니다.</p>
+          <label class="select-label">지도에서 확인할 수요지<select id="dispatchFocus"><option value="0" selected>수도권</option><option value="1">충청</option><option value="2">영남</option><option value="3">강원</option><option value="auto">점수 순 자동 표시</option></select></label>
+          <small>선택은 지도 강조에만 적용됩니다. 다른 권역도 계속 함께 계산합니다.</small>
+          <label class="check"><input id="excludeMetro" type="checkbox"> 자동 지도 표시에서 수도권 제외</label>
           <label class="range-label" for="demandWeight">수요 점수 비중 <output id="v-demandWeight">65%</output></label>
           <input id="demandWeight" type="range" min="0" max="100" value="65">
           <label class="range-label" for="capShare">자료 상한 적용률 <output id="v-capShare">100%</output></label>
@@ -146,7 +147,7 @@ fieldset{border:0;border-top:1px solid var(--line);padding:12px 0 0;margin:17px 
       <p>입력 자료, 추정 과정, 가정과 계산 결과를 확인합니다. 현재 시나리오 변경 사항도 아래에 반영됩니다.</p>
       <a class="navbtn" href="#simulator">시뮬레이터로 돌아가기</a></section>
     <section class="panel results"><h2>시스템 개요</h2>
-      <p>수요지 자동 선택은 수도권·충청·영남·강원의 연간 소비와 혼잡 지표를 비교합니다. 제주와 호남 내부 거래는 현재 직류 운전 및 출발권역 제약으로 대상에서 제외됩니다.</p>
+      <p>수도권·충청·영남·강원의 순편익을 함께 계산합니다. 지도에서 확인할 수요지 선택은 해당 권역의 도달량과 조류를 강조합니다. 제주와 호남 내부 거래는 현재 직류 운전 및 출발권역 제약으로 대상에서 제외됩니다.</p>
       <p>호남권 태양광·풍력의 추가 출력을 가정하고, 다른 권역의 선별 발전기 출력을 같은 양만큼 줄이는 거래를 비교합니다. 계통 연결과 리액턴스로 추가 조류를 계산하고, 선로 여유와 비용을 고려해 권역별 배분을 탐색합니다.</p>
       <p>구제 도달량은 이 대체 거래의 수요지 권역 배분량입니다. 실제 정전이나 미충족 수요의 측정값은 없습니다. 특정 선로로 전력을 강제 지정하는 기능도 없습니다.</p>
       <div id="method-model" class="notice">계통 파일을 열면 자료별 수치가 표시됩니다.</div>
@@ -161,7 +162,7 @@ fieldset{border:0;border-top:1px solid var(--line);padding:12px 0 0;margin:17px 
 정적 혼잡 지표 = 기준 이용률 80% 이상 AC 선로 수 / 해당 권역에 연결된 정격 보유 AC 선로 수
 우선 점수 = 100 × [w × 수요 지표 + (1 − w) × 혼잡 지표]</pre>
       <p>80%와 기본 수요 비중 65%는 비교를 위한 가정입니다. 권역 간 선로는 양쪽 권역에 한 번씩 포함합니다. 정적 이용률은 한 시점의 시험계통 근사이며 실제 혼잡 빈도를 나타내지 않습니다. 사용자가 같은 연도의 권역별 혼잡 발생일과 출처를 입력하면 혼잡 지표에 발생일 / 연도 일수를 적용합니다. 발생일은 하루에 여러 번 발생해도 하루로 셉니다.</p>
-      <p>자동 선택은 점수 순으로 단독 공급의 양의 순편익과 전달 가능량을 확인합니다. 가능한 권역이 없으면 공급량은 0입니다. 여러 권역이 함께 조정되어야 가능한 경우 전체 권역 모드를 사용하세요. 이 모드는 점수 대신 순편익을 최대화합니다.</p>
+      <p>우선 점수는 비교와 지도 자동 표시를 위한 지표입니다. 배분은 모든 권역의 순편익과 선로 제약을 함께 고려합니다. 자동 지도 표시는 점수 순으로 도달량이 양수인 권역을 강조합니다. 수동 선택에서는 0 MW도 그대로 표시합니다.</p>
       <p>전남의 출력제어 횟수는 2023년 2회, 2024년 27회, 2025년 82회입니다. 출력제어는 수급 균형 등 다른 원인도 포함하므로 권역별 송전 혼잡 횟수로 변환하지 않았습니다.</p>
       <p><a href="https://kesis.keei.re.kr/pdfOpenG.es?bid=0001&amp;list_no=100&amp;seq=1#page=3" target="_blank" rel="noopener">KEEI 전력소비 자료</a> · <a href="https://www.me.go.kr/m/mob/board/read.do?boardId=1868570&amp;boardMasterId=939" target="_blank" rel="noopener">기후에너지환경부 전남 출력제어 자료</a></p>
     </section>
@@ -402,20 +403,12 @@ function rankRegions(regions, stress, options={}) {
 }
 
 function dispatchPriority(model,scenario,overrides,rank,mode,optimize) {
-  if(mode==='all'){
-    const result=optimize(model,scenario,overrides);
-    return {result,skipped:[],focusIndex:rank.find(r=>result.delivered[r.index]>1e-6)?.index??rank[0]?.index??0};
-  }
-  const candidates=mode==='auto'?rank.map(r=>r.index):[Number(mode)];
-  const skipped=[];
-  for(const i of candidates){
-    if(!Number.isInteger(i)||i<0||i>=scenario.demands.length)continue;
-    const result=optimize(model,{...scenario,demands:scenario.demands.map((v,j)=>i===j?v:0)},overrides);
-    if(result.totalDelivered>1e-6)return {result,focusIndex:i,skipped};
-    skipped.push(i);
-  }
-  const result=optimize(model,{...scenario,demands:scenario.demands.map(()=>0)},overrides);
-  return {result,focusIndex:candidates[0]??0,skipped};
+  // Always optimize all destinations together. Focus changes the display only.
+  const result=optimize(model,scenario,overrides);
+  const requested=Number(mode);
+  const focusIndex=mode!=='auto'&&Number.isInteger(requested)&&requested>=0&&requested<scenario.demands.length
+    ?requested:(rank.find(r=>result.delivered[r.index]>1e-6)?.index??rank[0]?.index??0);
+  return {result,focusIndex};
 }
 
 
@@ -426,7 +419,7 @@ const money=n=>Math.abs(n)>=1e8?fmt(n/1e8,2)+' 억 원':fmt(n,0)+' 원';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const defaults={surplus:2500,congestion:20,d0:0,d1:0,d2:0,d3:0,hours:4,capShare:100,demandWeight:65,price:123.65,premium:0,cost:0,variableOM:0,fee:0,fixed:0,tarGen:1.92,tarCap:2.44,tarOther:1.42};
 let model=null,result=null,overrides={},selected=-1,enabled=true,page=0,filtered=[],frame=0,scheduled=0;
-let priority=[],focusIndex=0,skipped=[];
+let priority=[],focusIndex=0;
 let zoom=1,panX=0,panY=0,drag=null,view=null,baseCanvas=document.createElement('canvas'),particles=[],visuals=[];
 const flowColors={metro:'#e22d42',other:'#008c9a',total:'#28799a'};
 const canvas=$('map'),ctx=canvas.getContext('2d');
@@ -464,9 +457,7 @@ function renderPriority(){
   $('priority-note').textContent=(observed?'입력한 발생일 / 해당 연도 일수':'시험계통 기준 이용률 80% 이상 선로 비율')+
     '을 혼잡 지표로 사용합니다. '+($('useObserved').checked&&!observed?'모든 대상 권역의 발생일과 출처를 입력해야 발생일을 사용합니다. ':'')+
     '점수 = 수요 비중 × (권역 소비 / 최대 소비) + 혼잡 비중 × 혼잡 지표. '+
-    '수요 비중 '+fmt(opts.weight*100,0)+'%. 붉게 강조한 권역은 현재 지도 표시 대상입니다. '+
-    (skipped.length&&$('dispatchFocus').value==='auto'?
-      '단독 공급량 또는 양의 순편익을 확보하지 못한 후보 · '+skipped.map(i=>REGIONS[i]).join(', '):'');
+    '수요 비중 '+fmt(opts.weight*100,0)+'%. 붉게 강조한 권역은 현재 지도 표시 대상입니다. 점수는 배분 계산에 영향을 주지 않습니다.';
 }
 function applyCaps(){
   const auto=$('capMode').value==='data', share=read('capShare');
@@ -492,7 +483,8 @@ function renderMethod(){
   const s=scenario(), pairs=[
     ['잉여전력',mw(s.surplus)],['여유용량 제한',fmt(s.congestion)+'%'],
     ['한도 방식',$('capMode').value==='data'?'자료 기반 · '+fmt(read('capShare'),0)+'%':'직접 입력'],
-    ['배분 대상',$('dispatchFocus').selectedOptions[0].textContent],
+    ['배분 방식','전체 권역 순편익 최대화'],['지도 표시 대상',REGIONS[focusIndex]],
+    ...REGIONS.map((r,i)=>[r+' 도달량',mw(result.delivered[i])]),
     ['지속 시간',fmt(s.hours)+' h'],['공급 가치',fmt(s.price,2)+' 원/kWh'],
     ['수도권 추가 가치',s.peak?fmt(s.premium,2)+' 원/kWh':'미적용'],
     ['연료비 + 변동 운영비',fmt(read('cost'),2)+' + '+fmt(read('variableOM'),2)+' 원/kWh'],
@@ -537,7 +529,7 @@ function calculate(){
   try {
     const opts=priorityOptions();priority=rankRegions(REGIONS,model.regionalStress,opts);
     const dispatch=dispatchPriority(model,s,overrides,priority,$('dispatchFocus').value,optimizeNetwork);
-    result=dispatch.result;focusIndex=dispatch.focusIndex;skipped=dispatch.skipped;
+    result=dispatch.result;focusIndex=dispatch.focusIndex;
   } catch(e){$('status').textContent=e.message;return;}
   $('m-surplus').textContent=mw(result.curtailed);
   $('m-delivered').textContent=mw(result.totalDelivered);
@@ -773,7 +765,7 @@ $('flowThreshold').addEventListener('input',()=>{refreshFlow();drawBase();});
 $('reset-settings').onclick=()=>{
   for(const [id,v] of Object.entries(defaults))$(id).value=v;
   $('peak').checked=false;$('tariffOn').checked=true;
-  $('capMode').value='data';$('dispatchFocus').value='auto';
+  $('capMode').value='data';$('dispatchFocus').value='0';
   $('excludeMetro').checked=false;$('useObserved').checked=false;$('eventYear').value=2024;$('eventSource').value='';
   REGIONS.forEach((_,i)=>$('event'+i).value='');
   $('flowMode').value='incremental';$('flowThreshold').value=5;refreshFlow();drawBase();
