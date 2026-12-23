@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {validateModel,optimizeNetwork,REGIONS} from './network-engine.js';
 import {VALUE_PRESETS,FUEL_PRESETS} from './network-economics.js';
+import {flowParts} from './network-flow-view.js';
 
 const model={schema:1,baseMva:100,destinations:REGIONS,sourceHeadroom:1000,
   buses:[['A','호남',345,35,127],['B','수도권',345,37,127]],
@@ -11,6 +12,13 @@ const scenario={surplus:100,congestion:0,demands:[100,100,100],price:100,
   premium:10,peak:true,cost:20,fee:.3,hours:4,tariffOn:false,tarGen:1.92,
   tarCap:2.44,tarOther:1.42,fixed:0};
 const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-6, a+' != '+b);
+test('map flow separates metropolitan contribution and filters small flows',()=>{
+  const e=[0,1,0,'test',345,.01,.1,100,10,20,.6,-.4,.2];
+  const parts=flowParts(e,4,[10,5,0],'incremental',1);
+  near(parts[0].value,6); near(parts[1].value,-2);
+  assert.equal(flowParts(e,4,[10,5,0],'metro',7).length,0);
+  near(flowParts(e,4,[10,5,0],'total',1)[0].value,24);
+});
 test('economic presets have unique identifiers and nonnegative values',()=>{
   for(const list of [VALUE_PRESETS,FUEL_PRESETS]){
     assert.equal(new Set(list.map(p=>p.id)).size,list.length);
