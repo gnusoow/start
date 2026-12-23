@@ -8,9 +8,9 @@
 </head>
 <body>
   <header class="top"><div class="brand"><span class="mark">ϟ</span><div><strong>Grid Flow Lab</strong><small>POWER SYSTEM SIMULATOR</small></div></div>
-    <div class="topright"><span id="status" class="badge">계통 파일 대기</span><label class="filebtn">계통 파일 열기<input id="file" type="file" accept=".json,application/json" hidden></label></div>
+    <div class="topright"><a id="method-link" class="navbtn" href="#methodology">설명·근거</a><span id="status" class="badge">계통 파일 대기</span><label class="filebtn">계통 파일 열기<input id="file" type="file" accept=".json,application/json" hidden></label></div>
   </header>
-  <main>
+  <main id="simulator">
     <section class="intro"><div class="eyebrow">KOREA GRID · OFFLINE ANALYSIS</div>
       <h1>전력 흐름과 경제성 분석</h1><p>모선과 선로 연결을 따라 잉여전력의 전달 가능량, 손실과 순편익을 비교합니다.</p></section>
     <div id="empty" class="notice">계통 자료를 열어 시작하세요. CSV에서 생성한 <b>grid-model.json</b>을 선택하면 이 브라우저에서만 처리합니다. 생성 방법은 아래 안내에 있습니다.</div>
@@ -35,12 +35,17 @@
           <label class="range-label" for="surplus">호남권 잉여전력 <output id="v-surplus"></output></label><input id="surplus" type="range" min="0" max="6000" step="50" value="2500">
           <label class="range-label" for="congestion">잔여 여유용량 제한 <output id="v-congestion"></output></label><input id="congestion" type="range" min="0" max="100" step="1" value="20">
           <small>기준 조류를 제외한 여유용량 중 사용할 수 없는 비율입니다.</small>
+          <label class="select-label">구제 한도 산정<select id="capMode"><option value="data">자료 기반 감발 상한</option><option value="manual">직접 입력</option></select></label>
+          <label class="range-label" for="capShare">자료 상한 적용률 <output id="v-capShare">100%</output></label>
+          <input id="capShare" type="range" min="0" max="100" step="1" value="100">
+          <small>발전기 최소출력 기준의 정적 상한입니다. 적용률은 민감도 설정입니다.</small>
           <div class="fields" id="demands">
-            <label>수도권 구제 한도 (MW)<input id="d0" type="number" min="0" value="1800"></label>
-            <label>충청 구제 한도 (MW)<input id="d1" type="number" min="0" value="650"></label>
-            <label>영남 구제 한도 (MW)<input id="d2" type="number" min="0" value="700"></label>
+            <label>수도권 구제 한도 (MW)<input id="d0" type="number" min="0" step="any" value="0"></label>
+            <label>충청 구제 한도 (MW)<input id="d1" type="number" min="0" step="any" value="0"></label>
+            <label>영남 구제 한도 (MW)<input id="d2" type="number" min="0" step="any" value="0"></label>
             <label>지속 시간 (h)<input id="hours" type="number" min="0" step="0.5" value="4"></label>
           </div>
+          <small><a href="#methodology">권역별 한도 산정 과정 보기</a></small>
         </fieldset>
         <fieldset><legend>가치와 비용</legend>
           <label class="select-label">공급 가치 기준<select id="valuePreset"></select></label>
@@ -83,7 +88,7 @@
       <div class="source-list">
         <p><b>모선·지도</b> · 제공된 bus.csv의 이름, 권역, 전압, 위도·경도. 선은 모선 좌표를 직선으로 연결하며 실제 지상 경로를 나타내지 않습니다. 해안과 국경 배경은 <a href="https://www.naturalearthdata.com/downloads/50m-cultural-vectors/50m-admin-0-countries/" target="_blank" rel="noopener">Natural Earth 1:50m</a> 자료입니다.</p>
         <p><b>선로·변압기</b> · line.csv, trafo2w.csv, trafo3w.csv의 연결, R·X, 정격, 길이. 3권선은 별형 등가로 변환합니다. HVDC 표기 선로는 고정 연결로 표시하고 AC 조류 계산에서 제외합니다.</p>
-        <p><b>발전·수요</b> · gen.csv의 운전 중 호남권 발전기 여유출력 비중과 load.csv의 권역별 유효부하 비중으로 주입·인출을 분배합니다. case.csv의 주파수와 버전을 사용합니다. 기준 각도는 bus.csv의 va_deg입니다.</p>
+        <p><b>발전·수요</b> · gen.csv에서 선별한 호남 태양광·풍력의 여유출력과 수요권역 화력 후보의 감발 여지 비중으로 주입·인출을 분배합니다. load.csv는 권역별 상한 계산에 사용합니다. case.csv의 주파수와 버전을 사용합니다. 기준 각도는 bus.csv의 va_deg입니다.</p>
         <p><b>계산</b> · 100 MVA 기준을 가정한 선형 DC 조류와 PTDF를 사용합니다. 추가 손실은 R × (변경 조류² − 기준 조류²) / 100으로 계산합니다. 손실은 사후 보정하며 조류에 재주입하지 않습니다. 정격 MVA는 역률 1에서 MW 한도로 근사합니다.</p>
         <p><b>제약</b> · 기존 과부하는 악화시키지 않고, 혼잡도는 남은 여유용량을 줄입니다. HVDC 운전 변경, 전압·무효전력, 고장 시 안정도, 발전기 기동·램프 제약은 계산하지 않습니다. 권역 배분은 격자 탐색과 주변 재탐색의 근사해입니다.</p>
         <p><b>공급 가치</b> · 기본 123.65원/kWh는 2025년 육지 16시 시간대 연평균 SMP입니다. 4시 87.26, 11시 126.12, 연평균 112.73원/kWh도 같은 통계에서 가져왔습니다. 수도권만의 가격이나 확정 피크 가격은 아닙니다. 별도 수도권 추가 가치는 기본 0원입니다. 회피 연료비 선택은 SMP 대신 해당 발전원 연료비만 가치로 사용합니다. <a href="https://new.kpx.or.kr/boardDownload.es?bid=0089&amp;list_no=77105&amp;seq=3#page=49" target="_blank" rel="noopener">전력거래소 2025 전력시장 통계 1-2-2</a></p>
@@ -92,6 +97,106 @@
         <p><b>참고</b> · <a href="https://psl.gist.ac.kr/psl/sub01_100933.do" target="_blank" rel="noopener">GIST 전력망 지도</a> · <a href="https://psl.gist.ac.kr/prog/bbsArticle/BBSMSTR_000000012527/list.do" target="_blank" rel="noopener">GIST 시험계통 자료</a> · <a href="https://arxiv.org/abs/2606.12791" target="_blank" rel="noopener">GIST Korea 시험계통 논문</a>. 100 MVA 기준은 제공된 case.csv에 명시되지 않아 동일 계열 문헌을 참고해 가정했습니다.</p>
         <p><b>파일 생성</b> · 저장소에서 NumPy 설치 후 <code>python prepare-grid.py CSV폴더 grid-model.json</code>을 실행하세요. 생성 파일을 위에서 열면 됩니다. 자료는 외부 서버로 전송하지 않습니다.</p>
       </div>
+    </section>
+  </main>
+  <main id="methodology" hidden>
+    <section class="intro"><div class="eyebrow">METHOD & EVIDENCE</div><h1>시스템 설명과 산정 근거</h1>
+      <p>입력 자료, 추정 과정, 가정과 계산 결과를 확인합니다. 현재 시나리오 변경 사항도 아래에 반영됩니다.</p>
+      <a class="navbtn" href="#simulator">시뮬레이터로 돌아가기</a></section>
+    <section class="panel results"><h2>시스템 개요</h2>
+      <p>호남권 태양광·풍력의 추가 출력을 가정하고, 다른 권역의 선별 발전기 출력을 같은 양만큼 줄이는 거래를 비교합니다. 계통 연결과 리액턴스로 추가 조류를 계산하고, 선로 여유와 비용을 고려해 권역별 배분을 탐색합니다.</p>
+      <p>구제 도달량은 이 대체 거래의 수요지 권역 배분량입니다. 실제 정전이나 미충족 수요의 측정값은 없습니다. 특정 선로로 전력을 강제 지정하는 기능도 없습니다.</p>
+      <div id="method-model" class="notice">계통 파일을 열면 자료별 수치가 표시됩니다.</div>
+    </section>
+    <section class="panel results"><h2>값의 신뢰도 구분</h2>
+      <div class="method-legend"><span class="tag actual">자료값</span> CSV 또는 공개 통계에 기록된 값
+        <span class="tag estimate">추정값</span> 자료와 계산식으로 얻은 대용값
+        <span class="tag assumed">가정값</span> 시나리오와 모델 단순화</div>
+      <p>자료값의 출처가 공개되어 있어도 시험계통의 값은 현장 실측으로 검증되지 않았습니다. 공개 통계의 과거 값도 현재 운전 상태를 나타내지 않습니다.</p>
+      <div class="table-wrap"><table class="method-table"><thead><tr><th>항목</th><th>현재 적용 근거</th><th>구분</th></tr></thead><tbody>
+        <tr><td>모선·선로·변압기</td><td>제공 CSV의 좌표, 연결, R·X, 정격과 길이</td><td>자료값</td></tr>
+        <tr><td>주파수·기준 용량</td><td>주파수는 case.csv, 100 MVA는 GIST 논문 참고</td><td>자료값·가정값</td></tr>
+        <tr><td>기준 조류·추가 조류·손실</td><td>위상각, R·X, 선로 연결을 이용한 DC 근사</td><td>추정값</td></tr>
+        <tr><td>출력제어 잉여·지속 시간·혼잡 제한</td><td>화면에서 조절하는 시나리오</td><td>가정값</td></tr>
+        <tr><td>구제 한도</td><td>선별 발전기의 현재 출력과 최소출력, 지역 부하</td><td>추정값</td></tr>
+        <tr><td>공급 가치·연료비·망 요금</td><td>과거 SMP·연료비·요금표를 시나리오 대용값으로 적용</td><td>자료값·추정값</td></tr>
+        <tr><td>추가 가치·변동 운영비·거리비·고정비</td><td>기본 0, 계약과 근거가 있을 때 입력</td><td>가정값</td></tr>
+      </tbody></table></div>
+    </section>
+    <section class="panel results"><h2>권역별 구제 한도 산정</h2>
+      <p>운전 중인 발전기 중 이름에 LNG, 가스, 복합, 석탄, 화력, 기력, 유연탄이 포함된 후보를 선별합니다. 원전·재생에너지·수력 등 제외 키워드가 있는 후보는 제외합니다. 최소출력이 양수이고 현재 출력이 최소출력 이상인 후보를 사용합니다.</p>
+      <pre>발전기 감발 여지 Dᵢ = max(0, 현재 출력 Pᵢ − 최소출력 Pminᵢ)
+권역 감발 여지 Dᵣ = Σ Dᵢ
+권역 부하 Lᵣ = Σ max(0, p_mw + const_i_p_mw + const_z_p_mw)
+자료 기반 상한 Cᵣ = min(Dᵣ, Lᵣ)
+적용 한도 = Cᵣ × 자료 상한 적용률 / 100</pre>
+      <div class="table-wrap"><table class="method-table"><thead><tr><th>권역</th><th>후보 / 사용</th><th>모델 부하 MW</th><th>감발 여지 MW</th><th>자료 상한 MW</th><th>현재 한도 MW</th></tr></thead><tbody id="method-caps"><tr><td colspan="6">계통 파일을 열어 주세요.</td></tr></tbody></table></div>
+      <p>이름 기반 선별에는 오분류와 누락 가능성이 있습니다. 감발 속도, 열공급 의무, 예비력, 최소운전시간, 시간별 운전계획을 확인하지 못해 선별된 발전기의 정적 여지로만 해석해야 합니다. 적용률 100%는 기술적 여지를 전부 사용할 수 있다는 가정입니다. 50%는 민감도 비교 예시입니다. 부하는 정격 전압에서 p_mw와 정전류·정임피던스 성분을 더합니다.</p>
+      <p>이름에 태양광·풍력·solar·wind·photovoltaic·PV가 포함된 호남 운전 발전기를 추가 출력 후보로 사용합니다. 정격 여유는 실제 발전 가능한 출력제어량과 다를 수 있습니다.</p>
+      <p>모델은 호남권의 태양광·풍력 명칭 후보에서 양의 정격 여유를 계산해 추가 출력 상한으로 사용합니다. 실제 출력제어량은 별도 입력합니다. 수요지 인출은 선별 발전기의 감발 여지 비중으로 분배합니다.</p>
+      <pre>호남권 추가 출력 상한 = Σ max(0, Pmaxᵢ − Pᵢ)
+투입 상한 = min(입력 잉여전력, 호남권 추가 출력 상한)
+주입 비중 = 호남권 발전기 여유 / 호남권 여유 합계
+인출 비중 = 권역 발전기 감발 여지 / 권역 감발 여지 합계</pre>
+    </section>
+    <section class="panel results"><h2>조류와 손실 계산</h2>
+      <p>기준 용량 S = 100 MVA를 가정합니다. 각도는 라디안으로 변환하고, 3권선 변압기는 쌍별 임피던스에서 별형 등가를 구성합니다. 직류 연결의 변화량은 0으로 둡니다.</p>
+      <pre>기준 조류 F₀,ᵢ = S × (θa − θb − 위상차) / (Xᵢ × 탭비)
+선로 계수 bᵢ = S / (Xᵢ × 탭비)
+B θ = ΔP  (각 AC 연결계통에 기준 모선 하나)
+PTDFᵢᵣ = bᵢ × (Δθa − Δθb)  (권역 r에 1 MW 거래)
+추가 조류 ΔFᵢ = Σᵣ PTDFᵢᵣ × 도달량ᵣ
+변경 조류 Fᵢ = F₀,ᵢ + ΔFᵢ
+추가 손실 ΔL = Σᵢ Rᵢ × (Fᵢ² − F₀,ᵢ²) / S</pre>
+      <p>기준 위상각은 bus.csv 값입니다. R은 pu 저항이며 손실은 MW입니다. 음의 손실 변화는 기존 조류가 줄어 손실이 감소한 경우입니다. 손실은 사후 보정하고 모선에 재주입하지 않습니다.</p>
+      <pre>3권선 별형 Xh = (Xhm + Xlh − Xml) / 2
+Xm = (Xhm + Xml − Xlh) / 2
+Xl = (Xlh + Xml − Xhm) / 2
+R도 같은 방식으로 변환합니다.</pre>
+      <pre>허용 조류 = |F₀| + max(0, 정격 − |F₀|) × (1 − 제한율 / 100)
+|Fᵢ| ≤ 허용 조류
+투입량 = Σ 도달량 + 추가 선로 손실 + 추가 변압기 손실
+최종 미활용량 = 입력 잉여전력 − 투입량</pre>
+      <p>정격 MVA를 역률 1의 MW 한도로 근사합니다. 기존 과부하는 절댓값이 증가하지 않도록 제한합니다. 이 값은 실제 운전 가능 한도를 보장하지 않습니다.</p>
+    </section>
+    <section class="panel results"><h2>경제성 및 배분</h2>
+      <pre>공급 가치 = Σ(권역 도달 MW × 시간 h × 1,000 × 가치 원/kWh)
+발전비 = 투입 MW × 시간 h × 1,000 × (연료비 + 변동 운영비)
+망 요금 = (투입 MW × 발전측 단가 + Σ 도달 MW × 수요측 단가) × h × 1,000
+추가 거리비 = Σ(|ΔFᵢ| × 길이 km / 100) × 거리 단가 × h × 1,000
+순편익 = 공급 가치 − 발전비 − 망 요금 − 추가 거리비 − 고정비</pre>
+      <p>선택한 SMP 또는 회피 연료비를 모든 수요 권역에 적용합니다. 별도 수도권 추가 가치는 선택 적용합니다. 회피 연료비는 전체 회피 비용의 일부를 대용합니다. 망 요금은 계약 사례이며 사회적 비용 분석에서는 이전지출일 수 있습니다.</p>
+      <p>권역 배분 비율을 격자로 탐색하고 최선 주변을 세분화합니다. 각 배분에서 선로 한도와 투입 한도를 확인하고 순편익을 비교합니다. 무전송 순편익은 0원입니다. 전역 최적해는 보장하지 않습니다.</p>
+      <pre>최대화 대상 = 순편익
+제약 0 ≤ 도달량ᵣ ≤ 권역 한도ᵣ
+Σ 도달량 + Δ손실 ≤ min(잉여전력, 호남 정격 여유)
+각 선로·변압기 |Fᵢ| ≤ 허용 조류
+권역 비중 합계 = 1
+초기 비중 격자 1/12, 주변 간격 0.025 · 0.008 · 0.0025</pre>
+      <p>비중을 고정하면 추가 조류는 전달 규모에 비례하고 손실 변화는 일차항과 이차항으로 계산됩니다. 각 비중에서 허용 규모와 순편익을 비교합니다. 발전비와 수요 가치는 권역별 발전기를 개별 급전해 구한 비용함수가 아니라 선택한 단가를 사용합니다.</p>
+      <div id="method-current" class="notice">계통 파일을 열면 현재 입력값과 계산 결과가 표시됩니다.</div>
+    </section>
+    <section class="panel results"><h2>경제성 기본값과 대안</h2>
+      <div class="table-wrap"><table class="method-table"><thead><tr><th>항목</th><th>값과 해석</th><th>구분</th></tr></thead><tbody>
+        <tr><td>육지 SMP</td><td>4시 87.26, 연평균 112.73, 16시 123.65, 11시 126.12원/kWh. 2025년 통계의 시간대 평균을 가치 대용으로 사용합니다.</td><td>자료값 → 추정값</td></tr>
+        <tr><td>수도권 추가 가치</td><td>기본 0원/kWh. 별도 희소가치 자료가 있을 때 선택합니다. 시간대 SMP는 수도권 고유 가격을 나타내지 않습니다.</td><td>가정값</td></tr>
+        <tr><td>회피 연료비</td><td>유연탄 66.89, LNG 120.57원/kWh. 2025년 9월 연료비를 대체 가치로 사용합니다.</td><td>자료값 → 추정값</td></tr>
+        <tr><td>발전 연료비</td><td>태양광·풍력 0, 원자력 6.40, 유연탄 66.89, LNG 120.57원/kWh. 화력·원전은 2025년 9월 자료입니다.</td><td>자료값·추정값</td></tr>
+        <tr><td>망 사용량 요금</td><td>비수도권 발전 1.92, 수도권 수요 2.44, 기타 수요 1.42원/kWh. 한전 요금표 사례를 적용하며 계약별 확인이 필요합니다.</td><td>자료값 → 추정값</td></tr>
+        <tr><td>변동 운영비·거리비·고정비</td><td>기본 0. 추가 비용이 확인되면 직접 입력합니다. 망 요금의 기본요금은 계약전력과 월별 조건을 확인해 반영합니다.</td><td>가정값</td></tr>
+        <tr><td>시나리오 설정</td><td>잉여 2,500 MW, 지속 4시간, 잔여 여유용량 제한 20%, 자료 상한 적용률 100%가 초기 설정입니다.</td><td>가정값</td></tr>
+      </tbody></table></div>
+    </section>
+    <section class="panel sources"><h2>자료와 추정 근거</h2>
+      <div class="source-list">
+        <p><b>계통 자료</b> · 제공된 bus, line, trafo2w, trafo3w, gen, load, case CSV. <a href="https://psl.gist.ac.kr/prog/bbsArticle/BBSMSTR_000000012527/list.do" target="_blank" rel="noopener">GIST 자료 목록</a> · <a href="https://arxiv.org/abs/2606.12791" target="_blank" rel="noopener">GIST 시험계통 논문</a></p>
+        <p><b>감발 제약</b> · <a href="https://docs.pypsa.org/v1.1.0/user-guide/optimization/capacity-limits/" target="_blank" rel="noopener">PyPSA 용량 제한</a>과 <a href="https://www.nrel.gov/docs/fy11osti/47078.pdf#page=88" target="_blank" rel="noopener">NREL 운전계획 연구</a>의 최소출력·램프 제약을 참고했습니다. 현재 모델에는 램프 자료가 없습니다.</p>
+        <p><b>국내 운영 제약</b> · <a href="https://marketrule.kpx.or.kr/lmxsrv/law/joHistoryContent.do?DATE_END=20231230&amp;DATE_START=20210501&amp;SEQ=2&amp;SEQ_CONTENTS=7335" target="_blank" rel="noopener">전력시장운영규칙 용어</a>의 최소출력·예비력 개념을 참고했습니다.</p>
+        <p><b>가격과 연료비</b> · <a href="https://new.kpx.or.kr/boardDownload.es?bid=0089&amp;list_no=77105&amp;seq=3#page=49" target="_blank" rel="noopener">2025 전력시장 통계</a> · <a href="https://kind.krx.co.kr/external/2025/11/24/000522/20251124001355/10002.htm" target="_blank" rel="noopener">2025년 9월 연료비 표</a></p>
+        <p><b>망 요금</b> · <a href="https://cyber.kepco.co.kr/ckepco/front/jsp/CO/H/htmlView/COHAHP00901.jsp" target="_blank" rel="noopener">한전 송전요금표</a> · <a href="https://journal.keei.re.kr/articles/xml/7Ayk/" target="_blank" rel="noopener">에너지경제연구 표 1</a></p>
+        <p><b>지역 수급 맥락</b> · <a href="https://epsis.kpx.or.kr/epsisnew/selectEkgeGepGbaChart.do?menuId=060" target="_blank" rel="noopener">EPSIS 지역별 발전·판매 통계</a>. 연간 전력량은 시간별 감발 가능량 산정에 직접 사용하지 않았습니다.</p>
+      </div>
+      <p>전압·무효전력, 고장 시 제약, 발전기 기동·정지, 실제 계약과 시간별 운전자료는 검증하지 않습니다. 결과는 연구용 시나리오 비교에 사용하세요.</p>
     </section>
   </main>
   <footer>Grid Flow Lab · 오프라인 시험계통 분석</footer>
