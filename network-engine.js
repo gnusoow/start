@@ -22,7 +22,9 @@ export function optimizeNetwork(m, s, overrides={}) {
   // may be relieved, but their absolute flow cannot increase.
   const limits=E.map((e,i)=>{
     const f=Math.abs(e[9]), c=Math.max(0,Math.min(100,overrides[i]??s.congestion))/100;
-    return f+Math.max(0,e[7]-f)*(1-c);
+    // Optional what-if tolerance applies only to branches already above rating.
+    const tolerance=f>e[7]?e[7]*Math.max(0,Math.min(100,s.overloadTolerance??0))/100:0;
+    return f+tolerance+Math.max(0,e[7]-f)*(1-c);
   });
   const factors=REGIONS.map((_,i)=>s.price+(i===0&&s.peak?s.premium:0));
   const weights=REGIONS.map((_,i)=>Math.max(0,Math.min(1,s.priorityWeights?.[i]??0)));
@@ -49,6 +51,12 @@ export function optimizeNetwork(m, s, overrides={}) {
     }
     if (!(hi>1e-9)) return;
     const source=t=>(1+A)*t+B*t*t;
+    // An active corridor may increase in its stated direction only up to its scenario headroom.
+    for(const c of s.corridorLimits??[]) {
+      const h=w.reduce((sum,v,j)=>sum+v*(c.coefficients[j]??0),0);
+      if(h>1e-12)hi=Math.min(hi,Math.max(0,c.maxIncreaseMW)/h);
+    }
+    if(!(hi>1e-9))return;
     if(1+A<=0 || B< -1e-9) return;
     if(source(hi)>budget) {
       let lo=0,up=hi;
