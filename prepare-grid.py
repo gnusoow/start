@@ -16,7 +16,7 @@ if len(sys.argv) != 3:
     raise SystemExit("Usage: python prepare-grid.py <csv-folder> <output.json>")
 folder, target = Path(sys.argv[1]), Path(sys.argv[2])
 BASE = 100.0
-DEST = ["수도권", "충청", "영남"]
+DEST = ["수도권", "충청", "영남", "강원"]
 
 def read(name):
     with (folder / name).open(encoding="utf-8-sig", newline="") as f:
@@ -165,12 +165,22 @@ packed = []
 for i, e in enumerate(edges):
     packed.append([*e[:10], *[round(float(v), 10) for v in H[i]], e[11]])
 case = {r["key"]: r["value"] for r in read("case.csv")}
+# One static screening indicator per region. Count an AC line once per
+# incident region, including interregional lines. This is not event frequency.
+stress = {region: {"lines": 0, "high": 0} for region in DEST}
+for e in edges:
+    if e[2] != 0 or e[7] <= 0:
+        continue
+    for region in {buses[e[0]][1], buses[e[1]][1]}:
+        if region in stress:
+            stress[region]["lines"] += 1
+            stress[region]["high"] += int(abs(e[9]) / e[7] >= 0.8)
 model = {
-    "schema": 1, "model": case.get("model_id", "korea"),
+    "schema": 2, "model": case.get("model_id", "korea"),
     "version": case.get("model_version", "unknown"), "baseMva": BASE,
     "frequency": num(case.get("freq_hz"), 60), "buses": buses, "edges": packed,
     "destinations": DEST, "sourceHeadroom": float(headroom.sum()),
-    "allocationBasis": "thermal-down-v1",
+    "allocationBasis": "thermal-down-v2", "regionalStress": stress,
     "regionalDownward": {k: {**counts[k], "downMW": float(down[k].sum()),
         "loadMW": float(loads[k].sum()), "capMW": float(min(down[k].sum(), loads[k].sum()))}
         for k in DEST},
