@@ -8,6 +8,7 @@ const engine=read('network-engine.js').replace(/^export /gm,'');
 const land=read('land.js').replace(/^export /gm,'');
 const economics=read('network-economics.js').replace(/^export /gm,'');
 const flowView=read('network-flow-view.js').replace(/^export /gm,'');
+const priority=read('network-priority.js').replace(/^export /gm,'');
 const app=read('network-app.js').replace(/^import .*;\r?\n/gm,'');
 let data='';
 if(!without&&fs.existsSync('grid-model.json')){
@@ -16,6 +17,6 @@ if(!without&&fs.existsSync('grid-model.json')){
 }
 html=html.replace('<link rel="stylesheet" href="./network.css">','<style>'+css+'</style>');
 html=html.replace('<script type="module" src="./network-app.js"></script>',
-  '<script type="module">'+data+land+'\n'+economics+'\n'+engine+'\n'+flowView+'\n'+app+'\n</script>');
+  '<script type="module">'+data+land+'\n'+economics+'\n'+engine+'\n'+flowView+'\n'+priority+'\n'+app+'\n</script>');
 fs.writeFileSync(output,html,'utf8');
 console.log('Built '+output+(data?' with local model':' without model data'));
