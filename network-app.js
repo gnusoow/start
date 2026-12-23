@@ -1,24 +1,49 @@
 import { REGIONS, validateModel, optimizeNetwork } from './network-engine.js';
 import { LAND } from './land.js';
+import { VALUE_PRESETS, FUEL_PRESETS } from './network-economics.js';
 
 const $=id=>document.getElementById(id);
 const fmt=(n,d=1)=>Number.isFinite(n)?n.toLocaleString('ko-KR',{maximumFractionDigits:d}):'—';
 const mw=n=>fmt(n)+' MW';
 const money=n=>Math.abs(n)>=1e8?fmt(n/1e8,2)+' 억 원':fmt(n,0)+' 원';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const defaults={surplus:2500,congestion:20,d0:1800,d1:650,d2:700,hours:4,price:120.39,premium:30,cost:20,fee:.3,fixed:0,tarGen:1.92,tarCap:2.44,tarOther:1.42};
+const defaults={surplus:2500,congestion:20,d0:1800,d1:650,d2:700,hours:4,price:123.65,premium:0,cost:0,variableOM:0,fee:0,fixed:0,tarGen:1.92,tarCap:2.44,tarOther:1.42};
 let model=null,result=null,overrides={},selected=-1,enabled=true,page=0,filtered=[],frame=0,scheduled=0;
 let zoom=1,panX=0,panY=0,drag=null,view=null,baseCanvas=document.createElement('canvas'),particles=[];
 const canvas=$('map'),ctx=canvas.getContext('2d');
 const read=id=>{const v=Number($(id).value);return Number.isFinite(v)?Math.max(0,v):0;};
 function scenario(){return {surplus:read('surplus'),congestion:read('congestion'),
   demands:[read('d0'),read('d1'),read('d2')],hours:read('hours'),price:read('price'),
-  premium:read('premium'),cost:read('cost'),fee:read('fee'),fixed:read('fixed'),
+  premium:read('premium'),cost:read('cost')+read('variableOM'),fee:read('fee'),fixed:read('fixed'),
   peak:$('peak').checked,tariffOn:$('tariffOn').checked,tarGen:read('tarGen'),
   tarCap:read('tarCap'),tarOther:read('tarOther')};}
 function row(label,value,total=false){return '<div class="result-row'+(total?' total':'')+'"><span>'+esc(label)+'</span><b>'+esc(value)+'</b></div>';}
 function schedule(){if(!scheduled)scheduled=requestAnimationFrame(()=>{scheduled=0;calculate();});}
+function fillPresets(id,items,initial){
+  $(id).innerHTML=items.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.label)+'</option>').join('');
+  $(id).value=initial;
+}
+function valueNote(){
+  const p=VALUE_PRESETS.find(p=>p.id===$('valuePreset').value);
+  $('value-note').textContent=p?.note??'';
+}
+fillPresets('valuePreset',VALUE_PRESETS,'peak16');
+fillPresets('fuelPreset',FUEL_PRESETS,'renewable');
+valueNote();
+$('valuePreset').onchange=()=>{
+  const p=VALUE_PRESETS.find(p=>p.id===$('valuePreset').value);
+  if(p?.value!==null)$('price').value=p.value;
+  valueNote();schedule();
+};
+$('fuelPreset').onchange=()=>{
+  const p=FUEL_PRESETS.find(p=>p.id===$('fuelPreset').value);
+  if(p?.value!==null)$('cost').value=p.value;
+  schedule();
+};
+$('price').addEventListener('input',()=>{$('valuePreset').value='custom';valueNote();});
+$('cost').addEventListener('input',()=>{$('fuelPreset').value='custom';});
 function calculate(){
+  $('comparison').textContent='';
   $('v-surplus').textContent=mw(read('surplus'));
   $('v-congestion').textContent=fmt(read('congestion'),0)+'%';
   $('tariff-fields').hidden=!$('tariffOn').checked;
@@ -188,7 +213,18 @@ $('prev').onclick=()=>{page--;renderTable();};$('next').onclick=()=>{page++;rend
 for(const id of [...Object.keys(defaults),'peak','tariffOn'])$(id).addEventListener('input',schedule);
 $('reset-settings').onclick=()=>{
   for(const [id,v] of Object.entries(defaults))$(id).value=v;
-  $('peak').checked=true;$('tariffOn').checked=false;overrides={};showDetail();schedule();
+  $('peak').checked=false;$('tariffOn').checked=true;
+  $('valuePreset').value='peak16';$('fuelPreset').value='renewable';valueNote();
+  overrides={};showDetail();schedule();
+};
+$('compare').onclick=()=>{
+  if(!model){$('comparison').textContent='계통 파일을 먼저 여세요.';return;}
+  const s=scenario();
+  const rows=VALUE_PRESETS.filter(p=>p.value!==null).map(p=>{
+    const r=optimizeNetwork(model,{...s,price:p.value},overrides);
+    return row(p.label+'원/kWh',mw(r.totalDelivered)+' · '+money(r.net));
+  });
+  $('comparison').innerHTML='<p>현재 발전비와 망 요금을 유지한 비교입니다. 회피 연료비와 SMP는 대안 가치 기준입니다.</p>'+rows.join('');
 };
 $('file').onchange=async e=>{
   const f=e.target.files[0];if(!f)return;
