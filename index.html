@@ -25,8 +25,15 @@
       <section class="panel map-panel">
         <div class="panel-head"><div><div class="eyebrow">NETWORK VIEW</div><h2>송전 계통 지도</h2></div>
           <div class="map-actions"><button id="reset-map">지도 초기화</button><button id="animate" aria-pressed="true">흐름 정지</button></div></div>
-        <div class="map-wrap"><canvas id="map" aria-label="모선 좌표와 선로 연결 지도"></canvas><div class="map-hint">선로 선택 · 휠 확대 · 드래그 이동</div></div>
-        <div class="legend"><span><i class="dot teal"></i>낮은 이용률</span><span><i class="dot amber"></i>높은 이용률</span><span><i class="dot red"></i>정격 초과</span><span><i class="dash"></i>직류 연결</span></div>
+        <div class="flow-controls"><label>흐름 표시 <select id="flowMode"><option value="incremental">추가 조류 전체</option><option value="metro">수도권 기여만</option><option value="total">기준 포함 총조류</option></select></label>
+          <label>표시 기준 <input id="flowThreshold" type="number" min="0" max="10000" step="1" value="5"> MW</label></div>
+        <div class="map-wrap"><canvas id="map" aria-label="모선 좌표와 선로 연결 지도"></canvas>
+          <div class="map-readouts" aria-live="polite">
+            <div><span>호남권 잉여전력</span><b id="map-surplus">—</b><small id="map-source">투입 —</small></div>
+            <div class="metro-readout"><span>수도권 구제 도달</span><b id="map-metro">—</b><small id="map-metro-share">전체 대비 —</small></div>
+          </div><div class="map-hint">선로 선택 · 휠 확대 · 드래그 이동</div></div>
+        <div id="flow-legend" class="legend"></div>
+        <p id="flow-note" class="muted flow-note"></p>
         <div id="detail" class="detail">지도에서 선로를 선택하면 연결 모선과 입력값을 확인할 수 있습니다.</div>
       </section>
       <aside class="panel controls">
@@ -36,6 +43,8 @@
           <label class="range-label" for="congestion">잔여 여유용량 제한 <output id="v-congestion"></output></label><input id="congestion" type="range" min="0" max="100" step="1" value="20">
           <small>기준 조류를 제외한 여유용량 중 사용할 수 없는 비율입니다.</small>
           <label class="select-label">구제 한도 산정<select id="capMode"><option value="data">자료 기반 감발 상한</option><option value="manual">직접 입력</option></select></label>
+          <label class="select-label">배분 대상<select id="dispatchFocus"><option value="all">전체 수요 권역</option><option value="metro">수도권만 공급</option></select></label>
+          <small>수도권만 공급을 선택하면 충청·영남 도달량을 0으로 제한합니다.</small>
           <label class="range-label" for="capShare">자료 상한 적용률 <output id="v-capShare">100%</output></label>
           <input id="capShare" type="range" min="0" max="100" step="1" value="100">
           <small>발전기 최소출력 기준의 정적 상한입니다. 적용률은 민감도 설정입니다.</small>
@@ -149,6 +158,7 @@ PTDFᵢᵣ = bᵢ × (Δθa − Δθb)  (권역 r에 1 MW 거래)
 변경 조류 Fᵢ = F₀,ᵢ + ΔFᵢ
 추가 손실 ΔL = Σᵢ Rᵢ × (Fᵢ² − F₀,ᵢ²) / S</pre>
       <p>기준 위상각은 bus.csv 값입니다. R은 pu 저항이며 손실은 MW입니다. 음의 손실 변화는 기존 조류가 줄어 손실이 감소한 경우입니다. 손실은 사후 보정하고 모선에 재주입하지 않습니다.</p>
+      <p>지도는 권역별 PTDF와 도달량의 곱으로 추가 조류를 분해합니다. 빨간색은 수도권 거래의 기여분이며 파란색은 충청·영남 거래의 합입니다. 각 기여분은 서로 반대 방향일 수 있습니다. 기준 포함 총조류에서는 기준 조류와 추가 조류의 합을 함께 확인합니다. MW는 유효전력이며 실제 전류의 암페어 값은 계산하지 않습니다.</p>
       <pre>3권선 별형 Xh = (Xhm + Xlh − Xml) / 2
 Xm = (Xhm + Xml − Xlh) / 2
 Xl = (Xlh + Xml − Xhm) / 2
