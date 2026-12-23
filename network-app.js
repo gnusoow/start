@@ -18,6 +18,8 @@ const canvas=$('map'),ctx=canvas.getContext('2d');
 const read=id=>{const v=Number($(id).value);return Number.isFinite(v)?Math.max(0,v):0;};
 function scenario(){return {surplus:read('surplus'),congestion:read('congestion'),
   demands:REGIONS.map((_,i)=>read('d'+i)),hours:read('hours'),price:read('price'),
+  priorityWeights:REGIONS.map((_,i)=>priority.find(p=>p.index===i)?.score??0),
+  priorityValue:$('priorityOn').checked?read('priorityValue'):0,
   premium:read('premium'),cost:read('cost')+read('variableOM'),fee:read('fee'),fixed:read('fixed'),
   peak:$('peak').checked,tariffOn:$('tariffOn').checked,tarGen:read('tarGen'),
   tarCap:read('tarCap'),tarOther:read('tarOther')};}
@@ -25,20 +27,21 @@ function row(label,value,total=false){return '<div class="result-row'+(total?' t
 function schedule(){if(!scheduled)scheduled=requestAnimationFrame(()=>{scheduled=0;calculate();});}
 function priorityOptions(){
   const year=Number($('eventYear').value), valid=Number.isInteger(year)&&year>=1900&&year<=2100;
-  return {excludeMetro:$('excludeMetro').checked,weight:read('demandWeight')/100,
+  return {weight:read('demandWeight')/100,
     useObserved:$('useObserved').checked&&valid&&!!$('eventSource').value.trim(),
     days:valid?(new Date(year,1,29).getMonth()===1?366:365):365,
     counts:REGIONS.map((_,i)=>{const v=$('event'+i).value;return v===''?NaN:Number(v);})};
 }
 $('priority-rows').innerHTML=REGIONS.map((r,i)=>'<tr id="priority-row'+i+'"><td>'+r+
-  '</td><td id="annual'+i+'"></td><td id="stress'+i+'"></td><td><input class="event-input" id="event'+i+
+  '</td><td id="annual'+i+'"></td><td id="gap'+i+'"></td><td id="stress'+i+'"></td><td><input class="event-input" id="event'+i+
   '" type="number" min="0" max="366" step="1" placeholder="일" aria-label="'+r+' 혼잡 발생일"></td><td id="score'+i+'"></td><td id="arrival'+i+'"></td></tr>').join('');
 function renderPriority(){
   const opts=priorityOptions();
   REGIONS.forEach((r,i)=>{
     const p=priority.find(x=>x.index===i), s=model.regionalStress?.[r];
     $('priority-row'+i).classList.toggle('priority-active',i===focusIndex);
-    $('annual'+i).textContent=fmt(ANNUAL_DEMAND[r],0);
+    $('annual'+i).textContent=fmt(ANNUAL_DEMAND[r],1);
+    $('gap'+i).textContent=fmt(p?.importProxy??0,1);
     $('stress'+i).textContent=s?.lines?fmt(100*s.high/s.lines)+'%':'자료 없음';
     $('score'+i).textContent=p?(priority.indexOf(p)+1)+'위 · '+fmt(100*p.score)+'점':'제외';
     $('arrival'+i).textContent=mw(result.delivered[i]);
@@ -48,8 +51,9 @@ function renderPriority(){
   const observed=priority[0]?.observed;
   $('priority-note').textContent=(observed?'입력한 발생일 / 해당 연도 일수':'시험계통 기준 이용률 80% 이상 선로 비율')+
     '을 혼잡 지표로 사용합니다. '+($('useObserved').checked&&!observed?'모든 대상 권역의 발생일과 출처를 입력해야 발생일을 사용합니다. ':'')+
-    '점수 = 수요 비중 × (권역 소비 / 최대 소비) + 혼잡 비중 × 혼잡 지표. '+
-    '수요 비중 '+fmt(opts.weight*100,0)+'%. 붉게 강조한 권역은 현재 지도 표시 대상입니다. 점수는 배분 계산에 영향을 주지 않습니다.';
+    '수요 지표는 판매량과 연간 순수입 대용값의 정규화 평균입니다. '+
+    '점수 = 수요 비중 × 수요 지표 + 혼잡 비중 × 혼잡 지표. '+
+    '수요 비중 '+fmt(opts.weight*100,0)+'%. 가중치를 켜면 점수가 배분에 반영됩니다.';
 }
 function applyCaps(){
   const auto=$('capMode').value==='data', share=read('capShare');
@@ -75,7 +79,8 @@ function renderMethod(){
   const s=scenario(), pairs=[
     ['잉여전력',mw(s.surplus)],['여유용량 제한',fmt(s.congestion)+'%'],
     ['한도 방식',$('capMode').value==='data'?'자료 기반 · '+fmt(read('capShare'),0)+'%':'직접 입력'],
-    ['배분 방식','전체 권역 순편익 최대화'],['지도 표시 대상',REGIONS[focusIndex]],
+    ['배분 방식',s.priorityValue>0?'전체 권역 가중 목적값 최대화':'전체 권역 순편익 최대화'],
+    ['우선점수 환산값',fmt(s.priorityValue,2)+' 원/kWh'],['지도 표시 대상',REGIONS[focusIndex]],
     ...REGIONS.map((r,i)=>[r+' 도달량',mw(result.delivered[i])]),
     ['지속 시간',fmt(s.hours)+' h'],['공급 가치',fmt(s.price,2)+' 원/kWh'],
     ['수도권 추가 가치',s.peak?fmt(s.premium,2)+' 원/kWh':'미적용'],
@@ -117,12 +122,13 @@ function calculate(){
   $('v-congestion').textContent=fmt(read('congestion'),0)+'%';
   $('tariff-fields').hidden=!$('tariffOn').checked;
   if(!model)return;
-  const s=scenario();
   try {
     const opts=priorityOptions();priority=rankRegions(REGIONS,model.regionalStress,opts);
+    const s=scenario();
     const dispatch=dispatchPriority(model,s,overrides,priority,$('dispatchFocus').value,optimizeNetwork);
     result=dispatch.result;focusIndex=dispatch.focusIndex;
   } catch(e){$('status').textContent=e.message;return;}
+  const s=scenario();
   $('m-surplus').textContent=mw(result.curtailed);
   $('m-delivered').textContent=mw(result.totalDelivered);
   $('m-loss').textContent=mw(result.lineLoss);
@@ -133,7 +139,8 @@ function calculate(){
     row(r,mw(result.delivered[i]))+'<div class="bar"><i style="width:'+Math.min(100,100*result.delivered[i]/Math.max(1,s.demands[i]))+'%"></i></div>').join('');
   $('cost-results').innerHTML='<h3>가치와 비용</h3>'+row('공급 가치',money(result.value))+
     row('추가 발전비',money(result.generation))+row('선로 이용비',money(result.transit))+
-    row('별도 이용요금',money(result.tariff))+row('고정비',money(result.fixed))+row('순편익',money(result.net),true);
+    row('별도 이용요금',money(result.tariff))+row('고정비',money(result.fixed))+row('추정 순편익',money(result.net),true)+
+    row('우선점수 환산액 · 가정',money(result.priorityBonus))+row('가중 목적값 · 환산',money(result.objective),true);
   $('balance').textContent='전력 수지 · 투입 '+mw(result.source)+' = 도달 '+mw(result.totalDelivered)+
     ' + 추가 선로 손실 '+mw(result.lineLoss)+' + 추가 변압기 손실 '+mw(result.trafoLoss)+
     '. 손실은 기준 대비 증감이며 음수는 기존 손실 감소를 뜻합니다. 잉여전력 중 투입하지 않은 양은 최종 미활용량입니다.';
@@ -351,14 +358,14 @@ function renderTable(){
 $('line-rows').onclick=e=>{const tr=e.target.closest('tr[data-i]');if(tr)select(Number(tr.dataset.i));};
 $('search').oninput=filterLines;
 $('prev').onclick=()=>{page--;renderTable();};$('next').onclick=()=>{page++;renderTable();};
-for(const id of [...Object.keys(defaults),'peak','tariffOn','capMode','dispatchFocus','excludeMetro','useObserved','eventYear','eventSource',...REGIONS.map((_,i)=>'event'+i)])$(id).addEventListener('input',schedule);
+for(const id of [...Object.keys(defaults),'peak','tariffOn','capMode','dispatchFocus','priorityOn','priorityValue','useObserved','eventYear','eventSource',...REGIONS.map((_,i)=>'event'+i)])$(id).addEventListener('input',schedule);
 $('flowMode').addEventListener('input',()=>{refreshFlow();drawBase();});
 $('flowThreshold').addEventListener('input',()=>{refreshFlow();drawBase();});
 $('reset-settings').onclick=()=>{
   for(const [id,v] of Object.entries(defaults))$(id).value=v;
   $('peak').checked=false;$('tariffOn').checked=true;
   $('capMode').value='data';$('dispatchFocus').value='0';
-  $('excludeMetro').checked=false;$('useObserved').checked=false;$('eventYear').value=2024;$('eventSource').value='';
+  $('priorityOn').checked=true;$('priorityValue').value=30;$('useObserved').checked=false;$('eventYear').value=2025;$('eventSource').value='';
   REGIONS.forEach((_,i)=>$('event'+i).value='');
   $('flowMode').value='incremental';$('flowThreshold').value=5;refreshFlow();drawBase();
   $('valuePreset').value='peak16';$('fuelPreset').value='renewable';valueNote();
