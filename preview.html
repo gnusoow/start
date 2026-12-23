@@ -21,6 +21,7 @@ fieldset{border:0;border-top:1px solid var(--line);padding:12px 0 0;margin:17px 
 .flow-controls{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 10px;color:var(--muted);font-size:12px}.flow-controls label{display:flex;align-items:center;gap:6px}.flow-controls select,.flow-controls input{border:1px solid var(--line);border-radius:7px;background:#111d27;color:var(--text);padding:5px 8px;font:inherit}.flow-controls input{width:66px}
 .map-readouts{position:absolute;top:10px;left:10px;display:flex;gap:7px;pointer-events:none}.map-readouts>div{background:#163438ed;border:1px solid #477574;border-radius:9px;padding:7px 10px;color:#e8f7f3;box-shadow:0 2px 8px #142a322b}.map-readouts .metro-readout{background:#67252bea;border-color:#c85059}.map-readouts span,.map-readouts small,.map-readouts b{display:block}.map-readouts span,.map-readouts small{font-size:10px;color:#d4e5e2}.map-readouts b{font-size:19px;line-height:1.2;font-variant-numeric:tabular-nums}.metro-readout b{color:#ffb9bf}
 .flow-swatch{width:16px;height:4px;border-radius:3px;display:inline-block}.flow-note{font-size:12px;margin:0 0 10px}.legend{margin-bottom:5px}
+.event-input{width:75px;padding:5px;border:1px solid var(--line);border-radius:6px;background:#111d27;color:var(--text)}.priority-active{background:#532830}.select-label input{display:block;width:min(100%,350px);padding:7px;margin:4px 0}
 @media(max-width:480px){.map-readouts{gap:4px;top:7px;left:7px}.map-readouts>div{padding:5px 7px}.map-readouts b{font-size:16px}.map-readouts small{font-size:9px}.topright{gap:5px}.brand small{display:none}}
 </style>
 </head>
@@ -34,7 +35,7 @@ fieldset{border:0;border-top:1px solid var(--line);padding:12px 0 0;margin:17px 
     <div id="empty" class="notice">계통 자료를 열어 시작하세요. CSV에서 생성한 <b>grid-model.json</b>을 선택하면 이 브라우저에서만 처리합니다. 생성 방법은 아래 안내에 있습니다.</div>
     <section class="metrics" aria-label="계산 결과">
       <article><span>출력제어 잉여전력</span><strong id="m-surplus">—</strong><small>호남권 입력값</small></article>
-      <article><span>수요지 구제 도달량</span><strong id="m-delivered">—</strong><small>세 권역 합계</small></article>
+      <article><span>수요지 구제 도달량</span><strong id="m-delivered">—</strong><small>대상 권역 합계</small></article>
       <article><span>추가 선로 손실량</span><strong id="m-loss">—</strong><small>기준 대비 변화</small></article>
       <article><span>최종 미활용량</span><strong id="m-waste">—</strong><small>잉여전력 − 투입량</small></article>
       <article class="profit"><span>추정 순편익</span><strong id="m-net">—</strong><small id="m-hours">설정 시간 기준</small></article>
@@ -43,12 +44,12 @@ fieldset{border:0;border-top:1px solid var(--line);padding:12px 0 0;margin:17px 
       <section class="panel map-panel">
         <div class="panel-head"><div><div class="eyebrow">NETWORK VIEW</div><h2>송전 계통 지도</h2></div>
           <div class="map-actions"><button id="reset-map">지도 초기화</button><button id="animate" aria-pressed="true">흐름 정지</button></div></div>
-        <div class="flow-controls"><label>흐름 표시 <select id="flowMode"><option value="incremental">추가 조류 전체</option><option value="metro">수도권 기여만</option><option value="total">기준 포함 총조류</option></select></label>
+        <div class="flow-controls"><label>흐름 표시 <select id="flowMode"><option value="incremental">추가 조류 전체</option><option value="focus">우선 수요지 기여만</option><option value="total">기준 포함 총조류</option></select></label>
           <label>표시 기준 <input id="flowThreshold" type="number" min="0" max="10000" step="1" value="5"> MW</label></div>
         <div class="map-wrap"><canvas id="map" aria-label="모선 좌표와 선로 연결 지도"></canvas>
           <div class="map-readouts" aria-live="polite">
             <div><span>호남권 잉여전력</span><b id="map-surplus">—</b><small id="map-source">투입 —</small></div>
-            <div class="metro-readout"><span>수도권 구제 도달</span><b id="map-metro">—</b><small id="map-metro-share">전체 대비 —</small></div>
+            <div class="metro-readout"><span id="map-dest-label">우선 수요지 도달</span><b id="map-metro">—</b><small id="map-metro-share">전체 대비 —</small></div>
           </div><div class="map-hint">선로 선택 · 휠 확대 · 드래그 이동</div></div>
         <div id="flow-legend" class="legend"></div>
         <p id="flow-note" class="muted flow-note"></p>
@@ -61,8 +62,11 @@ fieldset{border:0;border-top:1px solid var(--line);padding:12px 0 0;margin:17px 
           <label class="range-label" for="congestion">잔여 여유용량 제한 <output id="v-congestion"></output></label><input id="congestion" type="range" min="0" max="100" step="1" value="20">
           <small>기준 조류를 제외한 여유용량 중 사용할 수 없는 비율입니다.</small>
           <label class="select-label">구제 한도 산정<select id="capMode"><option value="data">자료 기반 감발 상한</option><option value="manual">직접 입력</option></select></label>
-          <label class="select-label">배분 대상<select id="dispatchFocus"><option value="all">전체 수요 권역</option><option value="metro">수도권만 공급</option></select></label>
-          <small>수도권만 공급을 선택하면 충청·영남 도달량을 0으로 제한합니다.</small>
+          <label class="select-label">배분 대상<select id="dispatchFocus"><option value="auto">근거 점수 순 자동 선택</option><option value="all">전체 권역 순편익 최대화</option><option value="0">수도권만</option><option value="1">충청만</option><option value="2">영남만</option><option value="3">강원만</option></select></label>
+          <small>자동 선택은 점수 순으로 공급 가능한 권역 하나를 선택합니다. 전체 권역은 순편익을 기준으로 함께 배분합니다.</small>
+          <label class="check"><input id="excludeMetro" type="checkbox"> 자동 선택에서 수도권 제외</label>
+          <label class="range-label" for="demandWeight">수요 점수 비중 <output id="v-demandWeight">65%</output></label>
+          <input id="demandWeight" type="range" min="0" max="100" value="65">
           <label class="range-label" for="capShare">자료 상한 적용률 <output id="v-capShare">100%</output></label>
           <input id="capShare" type="range" min="0" max="100" step="1" value="100">
           <small>발전기 최소출력 기준의 정적 상한입니다. 적용률은 민감도 설정입니다.</small>
@@ -70,6 +74,7 @@ fieldset{border:0;border-top:1px solid var(--line);padding:12px 0 0;margin:17px 
             <label>수도권 구제 한도 (MW)<input id="d0" type="number" min="0" step="any" value="0"></label>
             <label>충청 구제 한도 (MW)<input id="d1" type="number" min="0" step="any" value="0"></label>
             <label>영남 구제 한도 (MW)<input id="d2" type="number" min="0" step="any" value="0"></label>
+            <label>강원 구제 한도 (MW)<input id="d3" type="number" min="0" step="any" value="0"></label>
             <label>지속 시간 (h)<input id="hours" type="number" min="0" step="0.5" value="4"></label>
           </div>
           <small><a href="#methodology">권역별 한도 산정 과정 보기</a></small>
@@ -99,6 +104,16 @@ fieldset{border:0;border-top:1px solid var(--line);padding:12px 0 0;margin:17px 
         <button id="reset-settings" class="wide">설정 초기화</button>
       </aside>
     </div>
+    <section class="panel results"><div class="eyebrow">REGIONAL PRIORITY</div><h2>수요지 우선순위</h2>
+      <p class="muted">2024년 연간 소비와 시험계통의 정적 혼잡 지표를 사용합니다. 실제 혼잡 발생 빈도 자료는 권역별로 비교할 수 있을 때만 입력하세요.</p>
+      <label class="check"><input id="useObserved" type="checkbox"> 동일 연도의 혼잡 발생일 사용</label>
+      <label class="select-label">집계 연도 <input id="eventYear" type="number" min="1900" max="2100" value="2024"></label>
+      <label class="select-label">발생일 자료 출처 <input id="eventSource" type="text" placeholder="자료명 또는 링크"></label>
+      <div class="table-wrap"><table><thead><tr><th>권역</th><th>연간 소비 GWh</th><th>기준 이용률 80% 이상</th><th>혼잡 발생일 입력</th><th>우선 점수</th><th>도달 MW</th></tr></thead><tbody id="priority-rows"></tbody></table></div>
+      <p id="priority-note" class="muted"></p>
+      <p class="muted">출처 · <a href="https://kesis.keei.re.kr/pdfOpenG.es?bid=0001&amp;list_no=100&amp;seq=1#page=3" target="_blank" rel="noopener">KEEI 2024 광역시도별 전력소비</a> · <a href="https://www.me.go.kr/m/mob/board/read.do?boardId=1868570&amp;boardMasterId=939" target="_blank" rel="noopener">기후에너지환경부 전남 출력제어 기록</a></p>
+      <p class="muted">전남 재생에너지 출력제어는 2023년 2회, 2024년 27회, 2025년 82회로 발표됐습니다. 출력제어에는 수급 불균형 등 여러 원인이 포함될 수 있어 송전 혼잡 발생 횟수로 사용하지 않습니다.</p>
+    </section>
     <section class="panel results"><div class="eyebrow">ECONOMICS</div><h2>권역별 전달과 비용</h2>
       <div class="result-grid"><div id="dest-results"></div><div id="cost-results"></div></div>
       <p id="balance" class="muted"></p>
@@ -131,9 +146,24 @@ fieldset{border:0;border-top:1px solid var(--line);padding:12px 0 0;margin:17px 
       <p>입력 자료, 추정 과정, 가정과 계산 결과를 확인합니다. 현재 시나리오 변경 사항도 아래에 반영됩니다.</p>
       <a class="navbtn" href="#simulator">시뮬레이터로 돌아가기</a></section>
     <section class="panel results"><h2>시스템 개요</h2>
+      <p>수요지 자동 선택은 수도권·충청·영남·강원의 연간 소비와 혼잡 지표를 비교합니다. 제주와 호남 내부 거래는 현재 직류 운전 및 출발권역 제약으로 대상에서 제외됩니다.</p>
       <p>호남권 태양광·풍력의 추가 출력을 가정하고, 다른 권역의 선별 발전기 출력을 같은 양만큼 줄이는 거래를 비교합니다. 계통 연결과 리액턴스로 추가 조류를 계산하고, 선로 여유와 비용을 고려해 권역별 배분을 탐색합니다.</p>
       <p>구제 도달량은 이 대체 거래의 수요지 권역 배분량입니다. 실제 정전이나 미충족 수요의 측정값은 없습니다. 특정 선로로 전력을 강제 지정하는 기능도 없습니다.</p>
       <div id="method-model" class="notice">계통 파일을 열면 자료별 수치가 표시됩니다.</div>
+    </section>
+    <section class="panel results"><h2>수요지 우선순위 산정</h2>
+      <p>2024년 KEEI 광역시도별 전력소비를 권역별로 합산했습니다. 수도권은 경기·서울·인천, 충청은 충남·충북·대전·세종, 영남은 경북·경남·울산·부산·대구입니다. 강원은 단독 권역입니다.</p>
+      <pre>수도권 = 143,302 + 50,352 + 25,964 = 219,618 GWh
+충청 = 50,037 + 27,567 + 10,170 + 4,152 = 91,926 GWh
+영남 = 43,733 + 36,578 + 31,919 + 21,851 + 16,747 = 150,828 GWh
+강원 = 16,688 GWh
+수요 지표 = 권역 소비 / 대상 권역 최대 소비
+정적 혼잡 지표 = 기준 이용률 80% 이상 AC 선로 수 / 해당 권역에 연결된 정격 보유 AC 선로 수
+우선 점수 = 100 × [w × 수요 지표 + (1 − w) × 혼잡 지표]</pre>
+      <p>80%와 기본 수요 비중 65%는 비교를 위한 가정입니다. 권역 간 선로는 양쪽 권역에 한 번씩 포함합니다. 정적 이용률은 한 시점의 시험계통 근사이며 실제 혼잡 빈도를 나타내지 않습니다. 사용자가 같은 연도의 권역별 혼잡 발생일과 출처를 입력하면 혼잡 지표에 발생일 / 연도 일수를 적용합니다. 발생일은 하루에 여러 번 발생해도 하루로 셉니다.</p>
+      <p>자동 선택은 점수 순으로 단독 공급의 양의 순편익과 전달 가능량을 확인합니다. 가능한 권역이 없으면 공급량은 0입니다. 여러 권역이 함께 조정되어야 가능한 경우 전체 권역 모드를 사용하세요. 이 모드는 점수 대신 순편익을 최대화합니다.</p>
+      <p>전남의 출력제어 횟수는 2023년 2회, 2024년 27회, 2025년 82회입니다. 출력제어는 수급 균형 등 다른 원인도 포함하므로 권역별 송전 혼잡 횟수로 변환하지 않았습니다.</p>
+      <p><a href="https://kesis.keei.re.kr/pdfOpenG.es?bid=0001&amp;list_no=100&amp;seq=1#page=3" target="_blank" rel="noopener">KEEI 전력소비 자료</a> · <a href="https://www.me.go.kr/m/mob/board/read.do?boardId=1868570&amp;boardMasterId=939" target="_blank" rel="noopener">기후에너지환경부 전남 출력제어 자료</a></p>
     </section>
     <section class="panel results"><h2>값의 신뢰도 구분</h2>
       <div class="method-legend"><span class="tag actual">자료값</span> CSV 또는 공개 통계에 기록된 값
@@ -176,7 +206,7 @@ PTDFᵢᵣ = bᵢ × (Δθa − Δθb)  (권역 r에 1 MW 거래)
 변경 조류 Fᵢ = F₀,ᵢ + ΔFᵢ
 추가 손실 ΔL = Σᵢ Rᵢ × (Fᵢ² − F₀,ᵢ²) / S</pre>
       <p>기준 위상각은 bus.csv 값입니다. R은 pu 저항이며 손실은 MW입니다. 음의 손실 변화는 기존 조류가 줄어 손실이 감소한 경우입니다. 손실은 사후 보정하고 모선에 재주입하지 않습니다.</p>
-      <p>지도는 권역별 PTDF와 도달량의 곱으로 추가 조류를 분해합니다. 빨간색은 수도권 거래의 기여분이며 파란색은 충청·영남 거래의 합입니다. 각 기여분은 서로 반대 방향일 수 있습니다. 기준 포함 총조류에서는 기준 조류와 추가 조류의 합을 함께 확인합니다. MW는 유효전력이며 실제 전류의 암페어 값은 계산하지 않습니다.</p>
+      <p>지도는 권역별 PTDF와 도달량의 곱으로 추가 조류를 분해합니다. 빨간색은 선택 권역 거래의 기여분이며 청록색은 나머지 권역 거래의 합입니다. 각 기여분은 서로 반대 방향일 수 있습니다. 기준 포함 총조류에서는 기준 조류와 추가 조류의 합을 함께 확인합니다. MW는 유효전력이며 실제 전류의 암페어 값은 계산하지 않습니다.</p>
       <pre>3권선 별형 Xh = (Xhm + Xlh − Xml) / 2
 Xm = (Xhm + Xml − Xlh) / 2
 Xl = (Xlh + Xml − Xhm) / 2
@@ -200,7 +230,7 @@ R도 같은 방식으로 변환합니다.</pre>
 Σ 도달량 + Δ손실 ≤ min(잉여전력, 호남 정격 여유)
 각 선로·변압기 |Fᵢ| ≤ 허용 조류
 권역 비중 합계 = 1
-초기 비중 격자 1/12, 주변 간격 0.025 · 0.008 · 0.0025</pre>
+초기 비중 격자 1/10, 주변 간격 0.025 · 0.008 · 0.0025</pre>
       <p>비중을 고정하면 추가 조류는 전달 규모에 비례하고 손실 변화는 일차항과 이차항으로 계산됩니다. 각 비중에서 허용 규모와 순편익을 비교합니다. 발전비와 수요 가치는 권역별 발전기를 개별 급전해 구한 비용함수가 아니라 선택한 단가를 사용합니다.</p>
       <div id="method-current" class="notice">계통 파일을 열면 현재 입력값과 계산 결과가 표시됩니다.</div>
     </section>
@@ -250,17 +280,17 @@ const FUEL_PRESETS = [
 ];
 
 // Offline incremental DC sensitivity model. Powers are MW, impedances are pu.
-const REGIONS = ['수도권', '충청', '영남'];
+const REGIONS = ['수도권', '충청', '영남', '강원'];
 function validateModel(m) {
-  if (!m || m.schema !== 1 || m.baseMva !== 100 || !Array.isArray(m.buses) ||
+  if (!m || m.schema !== 2 || m.baseMva !== 100 || !Array.isArray(m.buses) ||
       !Array.isArray(m.edges) || !Number.isFinite(m.sourceHeadroom) || m.sourceHeadroom <= 0 ||
       !Array.isArray(m.destinations) || m.destinations.join() !== REGIONS.join()) throw Error('지원하지 않는 계통 파일입니다.');
   for (const b of m.buses) if (!Array.isArray(b) || b.length < 5 ||
       !b.slice(2,5).every(Number.isFinite)) throw Error('모선 좌표를 확인하세요.');
-  for (const e of m.edges) if (!Array.isArray(e) || e.length < 14 ||
+  for (const e of m.edges) if (!Array.isArray(e) || e.length < 15 ||
       !Number.isInteger(e[0]) || e[0]<0 || e[0]>=m.buses.length ||
       !Number.isInteger(e[1]) || e[1]<0 || (e[2]===0 && e[1]>=m.buses.length) ||
-      ![0,1,2].includes(e[2]) || ![4,5,6,7,8,9,10,11,12,13].every(i=>Number.isFinite(e[i])) ||
+      ![0,1,2].includes(e[2]) || ![4,5,6,7,8,9,10,11,12,13,14].every(i=>Number.isFinite(e[i])) ||
       e[7]<0 || e[8]<0) throw Error('선로 자료 형식을 확인하세요.');
   return m;
 }
@@ -275,12 +305,12 @@ function optimizeNetwork(m, s, overrides={}) {
     const f=Math.abs(e[9]), c=Math.max(0,Math.min(100,overrides[i]??s.congestion))/100;
     return f+Math.max(0,e[7]-f)*(1-c);
   });
-  const factors=[s.price+(s.peak?s.premium:0),s.price,s.price];
+  const factors=REGIONS.map((_,i)=>s.price+(i===0&&s.peak?s.premium:0));
   const genUnit=s.cost+(s.tariffOn?s.tarGen:0);
-  const destUnit=[s.tarCap,s.tarOther,s.tarOther].map(v=>s.tariffOn?v:0);
+  const destUnit=REGIONS.map((_,i)=>s.tariffOn?(i===0?s.tarCap:s.tarOther):0);
   const hours=Math.max(0,s.hours), scale=1000*hours;
-  let best={net:0,source:0,delivered:[0,0,0],totalDelivered:0,loss:0,lineLoss:0,trafoLoss:0,
-    value:0,generation:0,transit:0,tariff:0,fixed:0,shares:[1,0,0]};
+  let best={net:0,source:0,delivered:REGIONS.map(()=>0),totalDelivered:0,loss:0,lineLoss:0,trafoLoss:0,
+    value:0,generation:0,transit:0,tariff:0,fixed:0,shares:[1,0,0,0]};
   function ray(w) {
     if (w.some(v=>v < -1e-10)) return;
     w=w.map(v=>Math.max(0,v));
@@ -290,7 +320,7 @@ function optimizeNetwork(m, s, overrides={}) {
     if (!(hi>0) || !budget) return;
     let A=0,B=0,fee=0;
     for(let i=0;i<E.length;i++) {
-      const e=E[i], h=e[10]*w[0]+e[11]*w[1]+e[12]*w[2], f=e[9];
+      const e=E[i], h=w.reduce((sum,v,j)=>sum+v*e[10+j],0), f=e[9];
       if(h>1e-12) hi=Math.min(hi,(limits[i]-f)/h);
       if(h< -1e-12) hi=Math.min(hi,(-limits[i]-f)/h);
       A+=2*e[5]*f*h/base; B+=e[5]*h*h/base;
@@ -319,16 +349,21 @@ function optimizeNetwork(m, s, overrides={}) {
         loss:src-t,lineLoss:0,trafoLoss:0,value,generation,transit,tariff,fixed,shares:[...w]};
     }
   }
-  const n=12;
-  for(let i=0;i<=n;i++) for(let j=0;j<=n-i;j++) ray([i/n,j/n,(n-i-j)/n]);
+  const n=10;
+  function grid(prefix,left) {
+    if(prefix.length===REGIONS.length-1){ray([...prefix,left].map(v=>v/n));return;}
+    for(let i=0;i<=left;i++)grid([...prefix,i],left-i);
+  }
+  grid([],n);
   for(const step of [.025,.008,.0025]) {
     const c=[...best.shares];
-    for(let i=-2;i<=2;i++) for(let j=-2;j<=2;j++)
-      ray([c[0]+i*step,c[1]+j*step,c[2]-(i+j)*step]);
+    for(let i=0;i<c.length;i++)for(let j=i+1;j<c.length;j++)for(let k=-2;k<=2;k++){
+      const w=[...c];w[i]+=k*step;w[j]-=k*step;ray(w);
+    }
   }
   const flows=[],delta=[],loading=[];
   for(let i=0;i<E.length;i++) {
-    const e=E[i], d=e[10]*best.delivered[0]+e[11]*best.delivered[1]+e[12]*best.delivered[2];
+    const e=E[i], d=best.delivered.reduce((sum,v,j)=>sum+v*e[10+j],0);
     const f=e[9]+d, loss=e[5]*(f*f-e[9]*e[9])/base;
     if(e[2]===0) best.lineLoss+=loss; else best.trafoLoss+=loss;
     flows.push(f); delta.push(d); loading.push(e[7]>0?Math.abs(f)/e[7]:0);
@@ -338,14 +373,49 @@ function optimizeNetwork(m, s, overrides={}) {
 }
 
 // Display components of the linear incremental flow, in MW.
-function flowParts(edge, delta, delivered, mode='incremental', threshold=5) {
-  const metro=edge[10]*delivered[0];
-  const other=edge[11]*delivered[1]+edge[12]*delivered[2];
+function flowParts(edge, delta, delivered, mode='incremental', threshold=5, focus=0) {
+  const metro=edge[10+focus]*delivered[focus];
+  const other=delivered.reduce((sum,v,j)=>sum+(j===focus?0:edge[10+j]*v),0);
   let parts;
-  if(mode==='metro') parts=[{value:metro,type:'metro'}];
+  if(mode==='focus') parts=[{value:metro,type:'metro'}];
   else if(mode==='total') parts=[{value:edge[9]+delta,type:'total'},{value:metro,type:'metro'}];
   else parts=[{value:metro,type:'metro'},{value:other,type:'other'}];
   return parts.filter(p=>Math.abs(p.value)>=Math.max(0.001,threshold));
+}
+
+// Regional annual consumption, GWh, from KEEI 2024 provincial statistics.
+const ANNUAL_DEMAND = {수도권:219618,충청:91926,영남:150828,강원:16688};
+function rankRegions(regions, stress, options={}) {
+  const eligible=regions.map((region,index)=>({region,index}))
+    .filter(r=>!(options.excludeMetro&&r.index===0));
+  const maxDemand=Math.max(1,...eligible.map(r=>ANNUAL_DEMAND[r.region]||0));
+  const days=options.days??365, counts=options.counts??[];
+  const observed=!!options.useObserved&&eligible.every(r=>
+    Number.isInteger(counts[r.index])&&counts[r.index]>=0&&counts[r.index]<=days);
+  const weight=Math.max(0,Math.min(1,options.weight??.65));
+  return eligible.map(r=>{
+    const s=stress?.[r.region], ratio=s?.lines>0?s.high/s.lines:0;
+    const pressure=observed?counts[r.index]/days:ratio;
+    const demand=ANNUAL_DEMAND[r.region]||0;
+    return {...r,demand,ratio,pressure,observed,score:weight*demand/maxDemand+(1-weight)*pressure};
+  }).sort((a,b)=>b.score-a.score||b.demand-a.demand||a.index-b.index);
+}
+
+function dispatchPriority(model,scenario,overrides,rank,mode,optimize) {
+  if(mode==='all'){
+    const result=optimize(model,scenario,overrides);
+    return {result,skipped:[],focusIndex:rank.find(r=>result.delivered[r.index]>1e-6)?.index??rank[0]?.index??0};
+  }
+  const candidates=mode==='auto'?rank.map(r=>r.index):[Number(mode)];
+  const skipped=[];
+  for(const i of candidates){
+    if(!Number.isInteger(i)||i<0||i>=scenario.demands.length)continue;
+    const result=optimize(model,{...scenario,demands:scenario.demands.map((v,j)=>i===j?v:0)},overrides);
+    if(result.totalDelivered>1e-6)return {result,focusIndex:i,skipped};
+    skipped.push(i);
+  }
+  const result=optimize(model,{...scenario,demands:scenario.demands.map(()=>0)},overrides);
+  return {result,focusIndex:candidates[0]??0,skipped};
 }
 
 
@@ -354,19 +424,50 @@ const fmt=(n,d=1)=>Number.isFinite(n)?n.toLocaleString('ko-KR',{maximumFractionD
 const mw=n=>fmt(n)+' MW';
 const money=n=>Math.abs(n)>=1e8?fmt(n/1e8,2)+' 억 원':fmt(n,0)+' 원';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const defaults={surplus:2500,congestion:20,d0:0,d1:0,d2:0,hours:4,capShare:100,price:123.65,premium:0,cost:0,variableOM:0,fee:0,fixed:0,tarGen:1.92,tarCap:2.44,tarOther:1.42};
+const defaults={surplus:2500,congestion:20,d0:0,d1:0,d2:0,d3:0,hours:4,capShare:100,demandWeight:65,price:123.65,premium:0,cost:0,variableOM:0,fee:0,fixed:0,tarGen:1.92,tarCap:2.44,tarOther:1.42};
 let model=null,result=null,overrides={},selected=-1,enabled=true,page=0,filtered=[],frame=0,scheduled=0;
+let priority=[],focusIndex=0,skipped=[];
 let zoom=1,panX=0,panY=0,drag=null,view=null,baseCanvas=document.createElement('canvas'),particles=[],visuals=[];
 const flowColors={metro:'#e22d42',other:'#008c9a',total:'#28799a'};
 const canvas=$('map'),ctx=canvas.getContext('2d');
 const read=id=>{const v=Number($(id).value);return Number.isFinite(v)?Math.max(0,v):0;};
-function scenario(){const focus=$('dispatchFocus').value==='metro';return {surplus:read('surplus'),congestion:read('congestion'),
-  demands:[read('d0'),focus?0:read('d1'),focus?0:read('d2')],hours:read('hours'),price:read('price'),
+function scenario(){return {surplus:read('surplus'),congestion:read('congestion'),
+  demands:REGIONS.map((_,i)=>read('d'+i)),hours:read('hours'),price:read('price'),
   premium:read('premium'),cost:read('cost')+read('variableOM'),fee:read('fee'),fixed:read('fixed'),
   peak:$('peak').checked,tariffOn:$('tariffOn').checked,tarGen:read('tarGen'),
   tarCap:read('tarCap'),tarOther:read('tarOther')};}
 function row(label,value,total=false){return '<div class="result-row'+(total?' total':'')+'"><span>'+esc(label)+'</span><b>'+esc(value)+'</b></div>';}
 function schedule(){if(!scheduled)scheduled=requestAnimationFrame(()=>{scheduled=0;calculate();});}
+function priorityOptions(){
+  const year=Number($('eventYear').value), valid=Number.isInteger(year)&&year>=1900&&year<=2100;
+  return {excludeMetro:$('excludeMetro').checked,weight:read('demandWeight')/100,
+    useObserved:$('useObserved').checked&&valid&&!!$('eventSource').value.trim(),
+    days:valid?(new Date(year,1,29).getMonth()===1?366:365):365,
+    counts:REGIONS.map((_,i)=>{const v=$('event'+i).value;return v===''?NaN:Number(v);})};
+}
+$('priority-rows').innerHTML=REGIONS.map((r,i)=>'<tr id="priority-row'+i+'"><td>'+r+
+  '</td><td id="annual'+i+'"></td><td id="stress'+i+'"></td><td><input class="event-input" id="event'+i+
+  '" type="number" min="0" max="366" step="1" placeholder="일" aria-label="'+r+' 혼잡 발생일"></td><td id="score'+i+'"></td><td id="arrival'+i+'"></td></tr>').join('');
+function renderPriority(){
+  const opts=priorityOptions();
+  REGIONS.forEach((r,i)=>{
+    const p=priority.find(x=>x.index===i), s=model.regionalStress?.[r];
+    $('priority-row'+i).classList.toggle('priority-active',i===focusIndex);
+    $('annual'+i).textContent=fmt(ANNUAL_DEMAND[r],0);
+    $('stress'+i).textContent=s?.lines?fmt(100*s.high/s.lines)+'%':'자료 없음';
+    $('score'+i).textContent=p?(priority.indexOf(p)+1)+'위 · '+fmt(100*p.score)+'점':'제외';
+    $('arrival'+i).textContent=mw(result.delivered[i]);
+    $('event'+i).disabled=!$('useObserved').checked;
+    $('event'+i).max=opts.days;
+  });
+  const observed=priority[0]?.observed;
+  $('priority-note').textContent=(observed?'입력한 발생일 / 해당 연도 일수':'시험계통 기준 이용률 80% 이상 선로 비율')+
+    '을 혼잡 지표로 사용합니다. '+($('useObserved').checked&&!observed?'모든 대상 권역의 발생일과 출처를 입력해야 발생일을 사용합니다. ':'')+
+    '점수 = 수요 비중 × (권역 소비 / 최대 소비) + 혼잡 비중 × 혼잡 지표. '+
+    '수요 비중 '+fmt(opts.weight*100,0)+'%. 붉게 강조한 권역은 현재 지도 표시 대상입니다. '+
+    (skipped.length&&$('dispatchFocus').value==='auto'?
+      '단독 공급량 또는 양의 순편익을 확보하지 못한 후보 · '+skipped.map(i=>REGIONS[i]).join(', '):'');
+}
 function applyCaps(){
   const auto=$('capMode').value==='data', share=read('capShare');
   $('v-capShare').textContent=fmt(share,0)+'%';
@@ -391,7 +492,7 @@ function renderMethod(){
   const s=scenario(), pairs=[
     ['잉여전력',mw(s.surplus)],['여유용량 제한',fmt(s.congestion)+'%'],
     ['한도 방식',$('capMode').value==='data'?'자료 기반 · '+fmt(read('capShare'),0)+'%':'직접 입력'],
-    ['배분 대상',$('dispatchFocus').value==='metro'?'수도권만':'전체 수요 권역'],
+    ['배분 대상',$('dispatchFocus').selectedOptions[0].textContent],
     ['지속 시간',fmt(s.hours)+' h'],['공급 가치',fmt(s.price,2)+' 원/kWh'],
     ['수도권 추가 가치',s.peak?fmt(s.premium,2)+' 원/kWh':'미적용'],
     ['연료비 + 변동 운영비',fmt(read('cost'),2)+' + '+fmt(read('variableOM'),2)+' 원/kWh'],
@@ -433,7 +534,11 @@ function calculate(){
   $('tariff-fields').hidden=!$('tariffOn').checked;
   if(!model)return;
   const s=scenario();
-  try {result=optimizeNetwork(model,s,overrides);} catch(e){$('status').textContent=e.message;return;}
+  try {
+    const opts=priorityOptions();priority=rankRegions(REGIONS,model.regionalStress,opts);
+    const dispatch=dispatchPriority(model,s,overrides,priority,$('dispatchFocus').value,optimizeNetwork);
+    result=dispatch.result;focusIndex=dispatch.focusIndex;skipped=dispatch.skipped;
+  } catch(e){$('status').textContent=e.message;return;}
   $('m-surplus').textContent=mw(result.curtailed);
   $('m-delivered').textContent=mw(result.totalDelivered);
   $('m-loss').textContent=mw(result.lineLoss);
@@ -450,14 +555,17 @@ function calculate(){
     '. 손실은 기준 대비 증감이며 음수는 기존 손실 감소를 뜻합니다. 잉여전력 중 투입하지 않은 양은 최종 미활용량입니다.';
   $('map-surplus').textContent=mw(result.curtailed);
   $('map-source').textContent='투입 '+mw(result.source)+' · 미활용 '+mw(result.waste);
-  $('map-metro').textContent=mw(result.delivered[0]);
-  $('map-metro-share').textContent='전체 도달 중 '+fmt(100*result.delivered[0]/Math.max(1e-9,result.totalDelivered))+'%';
+  $('v-demandWeight').textContent=fmt(read('demandWeight'),0)+'%';
+  $('map-dest-label').textContent=REGIONS[focusIndex]+' 구제 도달';
+  $('map-metro').textContent=mw(result.delivered[focusIndex]);
+  $('map-metro-share').textContent='전체 도달 중 '+fmt(100*result.delivered[focusIndex]/Math.max(1e-9,result.totalDelivered))+'%';
+  renderPriority();
   refreshFlow();
   drawBase();updateDetailValues();renderTable();renderMethod();
 }
 function setModel(m){
   validateModel(m);
-  if(m.allocationBasis!=='thermal-down-v1'||!REGIONS.every(r=>m.regionalDownward?.[r]))
+  if(m.allocationBasis!=='thermal-down-v2'||!REGIONS.every(r=>m.regionalDownward?.[r]&&m.regionalStress?.[r]))
     throw Error('새 산정 방식으로 계통 JSON을 다시 생성하세요.');
   model=m;result=null;overrides={};selected=-1;page=0;visuals=[];particles=[];
   $('surplus').max=Math.max(6000,Math.ceil(model.sourceHeadroom/50)*50);
@@ -473,20 +581,20 @@ function refreshFlow(){
   const legend=$('flow-legend');
   const item=(color,label)=>'<span><i class="flow-swatch" style="background:'+color+'"></i>'+label+'</span>';
   legend.innerHTML=(mode==='total'?item(flowColors.total,'기준 포함 총조류'):'')+
-    item(flowColors.metro,'수도권 거래 기여')+
-    (mode==='incremental'?item(flowColors.other,'충청·영남 거래 기여'):'')+
+    item(flowColors.metro,REGIONS[focusIndex]+' 거래 기여')+
+    (mode==='incremental'?item(flowColors.other,'나머지 권역 거래 기여'):'')+
     item('#829194','미사용·표시 기준 미만')+'<span><i class="dash"></i>직류 연결</span>';
   $('flow-note').textContent=mode==='total'?
-    '청색은 기준과 추가 조류를 합한 값입니다. 빨간색은 수도권 거래의 추가 기여입니다.':
-    mode==='metro'?'수도권 거래에 따른 선로별 추가 조류만 표시합니다.':
+    '청색은 기준과 추가 조류를 합한 값입니다. 빨간색은 선택 권역 거래의 추가 기여입니다.':
+    mode==='focus'?'선택 권역 거래에 따른 선로별 추가 조류만 표시합니다.':
     '빨간색과 청록색은 권역별 추가 조류 기여입니다. 반대 방향 기여는 상쇄될 수 있습니다.';
   $('flow-note').textContent+=' 점은 방향을 표시합니다. '+fmt(threshold,0)+' MW 미만은 회색으로 표시합니다.';
-  if(result&&result.delivered[0]<1e-6&&mode!=='total')
-    $('flow-note').textContent+=' 현재 수도권 도달량이 0이어서 빨간 선이 없습니다. 선로 한도와 다른 권역의 배분, 공급 가치를 확인하세요.';
+  if(result&&result.delivered[focusIndex]<1e-6&&mode!=='total')
+    $('flow-note').textContent+=' 선택 권역 도달량이 0이어서 빨간 선이 없습니다.';
   if(!model||!result)return;
   for(let i=0;i<model.edges.length;i++){
     const e=model.edges[i];if(e[2]!==0)continue;
-    const parts=flowParts(e,result.delta[i],result.delivered,mode,threshold);
+    const parts=flowParts(e,result.delta[i],result.delivered,mode,threshold,focusIndex);
     parts.forEach((p,j)=>visuals.push({...p,i,offset:parts.length>1?(j===0?-1.8:1.8):0}));
   }
   visuals.sort((a,b)=>Math.abs(a.value)-Math.abs(b.value));
@@ -552,7 +660,7 @@ function drawBase(){
   }
   c.font='bold 12px system-ui';c.fillStyle='#204c43';c.strokeStyle='#dcebe7';c.lineWidth=3;
   for(const region of ['호남','수도권','충청','영남','강원','제주']){
-    if(result&&(region==='호남'||region==='수도권'))continue;
+    if(result&&(region==='호남'||region===REGIONS[focusIndex]))continue;
     const bs=model.buses.filter(b=>b[1]===region);if(!bs.length)continue;
     const pos=point([0,0,0,bs.reduce((a,b)=>a+b[3],0)/bs.length,bs.reduce((a,b)=>a+b[4],0)/bs.length]);
     c.strokeText(region,...pos);c.fillText(region,...pos);
@@ -560,7 +668,7 @@ function drawBase(){
   if(result){
     for(const [region,label,color,side] of [
       ['호남','호남권 잉여 '+mw(result.curtailed),'#236f73',-1],
-      ['수도권','수도권 구제 '+mw(result.delivered[0]),flowColors.metro,1]
+      [REGIONS[focusIndex],REGIONS[focusIndex]+' 구제 '+mw(result.delivered[focusIndex]),flowColors.metro,1]
     ]){
       const bs=model.buses.filter(b=>b[1]===region);if(!bs.length)continue;
       const [x,y]=point([0,0,0,bs.reduce((a,b)=>a+b[3],0)/bs.length,bs.reduce((a,b)=>a+b[4],0)/bs.length]);
@@ -632,7 +740,7 @@ function showDetail(){
 function updateDetailValues(){
   if(selected<0||!result||!$('detail-flow'))return;
   $('detail-flow').textContent='기준 '+mw(model.edges[selected][9])+' · 변경 '+mw(result.flows[selected])+
-    ' · 추가 '+mw(result.delta[selected])+' · 수도권 기여 '+mw(model.edges[selected][10]*result.delivered[0])+
+    ' · 추가 '+mw(result.delta[selected])+' · '+REGIONS[focusIndex]+' 기여 '+mw(model.edges[selected][10+focusIndex]*result.delivered[focusIndex])+
     ' · 정격 이용률 '+fmt(100*result.loading[selected])+'%';
   if($('line-limit-value'))$('line-limit-value').textContent=(overrides[selected]??read('congestion'))+'%';
   if($('line-limit'))$('line-limit').value=overrides[selected]??read('congestion');
@@ -659,13 +767,15 @@ function renderTable(){
 $('line-rows').onclick=e=>{const tr=e.target.closest('tr[data-i]');if(tr)select(Number(tr.dataset.i));};
 $('search').oninput=filterLines;
 $('prev').onclick=()=>{page--;renderTable();};$('next').onclick=()=>{page++;renderTable();};
-for(const id of [...Object.keys(defaults),'peak','tariffOn','capMode','dispatchFocus'])$(id).addEventListener('input',schedule);
+for(const id of [...Object.keys(defaults),'peak','tariffOn','capMode','dispatchFocus','excludeMetro','useObserved','eventYear','eventSource',...REGIONS.map((_,i)=>'event'+i)])$(id).addEventListener('input',schedule);
 $('flowMode').addEventListener('input',()=>{refreshFlow();drawBase();});
 $('flowThreshold').addEventListener('input',()=>{refreshFlow();drawBase();});
 $('reset-settings').onclick=()=>{
   for(const [id,v] of Object.entries(defaults))$(id).value=v;
   $('peak').checked=false;$('tariffOn').checked=true;
-  $('capMode').value='data';$('dispatchFocus').value='all';
+  $('capMode').value='data';$('dispatchFocus').value='auto';
+  $('excludeMetro').checked=false;$('useObserved').checked=false;$('eventYear').value=2024;$('eventSource').value='';
+  REGIONS.forEach((_,i)=>$('event'+i).value='');
   $('flowMode').value='incremental';$('flowThreshold').value=5;refreshFlow();drawBase();
   $('valuePreset').value='peak16';$('fuelPreset').value='renewable';valueNote();
   overrides={};showDetail();schedule();
@@ -674,7 +784,7 @@ $('compare').onclick=()=>{
   if(!model){$('comparison').textContent='계통 파일을 먼저 여세요.';return;}
   const s=scenario();
   const rows=VALUE_PRESETS.filter(p=>p.value!==null).map(p=>{
-    const r=optimizeNetwork(model,{...s,price:p.value},overrides);
+    const r=dispatchPriority(model,{...s,price:p.value},overrides,priority,$('dispatchFocus').value,optimizeNetwork).result;
     return row(p.label+'원/kWh',mw(r.totalDelivered)+' · '+money(r.net));
   });
   $('comparison').innerHTML='<p>현재 발전비와 망 요금을 유지한 비교입니다. 회피 연료비와 SMP는 대안 가치 기준입니다.</p>'+rows.join('');
