@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {validateModel,optimizeNetwork,REGIONS} from './network-engine.js';
+import {VALUE_PRESETS,FUEL_PRESETS} from './network-economics.js';
 
 const model={schema:1,baseMva:100,destinations:REGIONS,sourceHeadroom:1000,
   buses:[['A','호남',345,35,127],['B','수도권',345,37,127]],
@@ -10,6 +11,14 @@ const scenario={surplus:100,congestion:0,demands:[100,100,100],price:100,
   premium:10,peak:true,cost:20,fee:.3,hours:4,tariffOn:false,tarGen:1.92,
   tarCap:2.44,tarOther:1.42,fixed:0};
 const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-6, a+' != '+b);
+test('economic presets have unique identifiers and nonnegative values',()=>{
+  for(const list of [VALUE_PRESETS,FUEL_PRESETS]){
+    assert.equal(new Set(list.map(p=>p.id)).size,list.length);
+    assert.ok(list.every(p=>p.value===null||p.value>=0));
+  }
+  assert.equal(VALUE_PRESETS.find(p=>p.id==='peak16').value,123.65);
+  assert.equal(FUEL_PRESETS.find(p=>p.id==='renewable').value,0);
+});
 test('rejects invalid model',()=>assert.throws(()=>validateModel({...model,schema:0})));
 test('balances power and respects line and source limits',()=>{
   const r=optimizeNetwork(model,scenario);
