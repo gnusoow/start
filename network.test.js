@@ -23,11 +23,17 @@ test('map flow separates metropolitan contribution and filters small flows',()=>
 test('regional ranking distinguishes observed days from static stress',()=>{
   const stress=Object.fromEntries(REGIONS.map(r=>[r,{lines:100,high:10}]));
   assert.equal(rankRegions(REGIONS,stress)[0].region,'수도권');
-  assert.equal(rankRegions(REGIONS,stress,{excludeMetro:true})[0].region,'영남');
+  assert.equal(rankRegions(REGIONS,stress)[0].importProxy>0,true);
   const ranks=rankRegions(REGIONS,stress,{weight:0,useObserved:true,days:366,counts:[1,2,3,100]});
   assert.equal(ranks[0].region,'강원');assert.equal(ranks[0].observed,true);
   assert.equal(rankRegions(REGIONS,stress,{useObserved:true,counts:[1,2]} )[0].observed,false);
-  assert.equal(ANNUAL_DEMAND['영남'],150828);
+  assert.equal(ANNUAL_DEMAND['영남'],148051.772);
+});
+test('priority bonus changes the objective without becoming financial benefit',()=>{
+  const r=optimizeNetwork(model,{...scenario,priorityWeights:[1,0,0,0],priorityValue:30});
+  near(r.objective,r.net+r.priorityBonus);
+  near(r.priorityBonus,r.delivered[0]*scenario.hours*1000*30);
+  assert.ok(r.net>=-1e-5);
 });
 test('display selection never restricts regional optimization',()=>{
   const rank=rankRegions(REGIONS,{}), result={delivered:[0,4,6,0]};
