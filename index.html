@@ -64,6 +64,52 @@
       <p class="footnote">각 선로의 용량, 길이, 저항·리액턴스 및 혼잡도를 수정할 수 있습니다. 모든 선로 값은 권역 간 등가 선로의 예시값입니다.</p>
       <div class="table-scroll"><table><thead><tr><th>권역 연결</th><th>용량 MW</th><th>길이 km</th><th>R (pu)</th><th>X (pu)</th><th>혼잡 %</th><th>흐름 MW</th><th>손실 MW</th><th>운영비</th><th>가용용량 이용률</th></tr></thead><tbody id="lines"></tbody></table></div>
     </section>
+    <section class="panel results" id="data-section">
+      <div class="panel-head"><div><div class="eyebrow">TRANSMISSION STATISTICS</div><h2>전국 송전설비 통계</h2></div><label class="year-select">연도 <select id="stat-year"></select></label></div>
+      <p class="footnote">제공된 CSV의 전압별 전국 합계입니다. 개별 선로의 위치, 임피던스 또는 허용전력은 포함되지 않습니다.</p>
+      <div class="table-scroll"><table class="comparison"><thead><tr><th>전압</th><th>가공 km</th><th>지중 km</th><th>수중 km</th><th>선로 km</th><th>회선 km</th><th>전선 km</th><th>지지물 기</th><th>애자 개</th></tr></thead><tbody id="stat-rows"></tbody></table></div>
+      <details class="stat-details"><summary>CSV 세부 항목 보기</summary><div class="detail-body"><label>전압 <select id="stat-kv"></select></label></div><div id="stat-detail" class="table-scroll"></div></details>
+      <div class="divider"></div>
+      <h3 class="subhead">전국 비율을 이용한 선로 보정</h3>
+      <p class="footnote">345 kV 전국 선로 길이 비율로 가공·케이블 임피던스를 가중합니다. 권역 선로는 모두 345 kV 등가로 가정합니다. 실제 회선의 측정값은 아닙니다.</p>
+      <div class="calibration-fields">
+        <label>등가 병렬 회선 수<input id="mix-circuits" type="number" min="1" max="30" step="1" value="6"></label>
+        <label>가공 R (Ω/km)<input id="mix-or" type="number" min="0" max="1" step="0.0001" value="0.0315"></label>
+        <label>가공 X (Ω/km)<input id="mix-ox" type="number" min="0.001" max="2" step="0.001" value="0.390"></label>
+        <label>케이블 R (Ω/km)<input id="mix-cr" type="number" min="0" max="1" step="0.001" value="0.04"></label>
+        <label>케이블 X (Ω/km)<input id="mix-cx" type="number" min="0.001" max="2" step="0.001" value="0.12"></label>
+      </div>
+      <div class="apply-row"><button id="apply-mix" class="ghost">선택 연도 비율로 R·X 적용</button><span id="mix-status" aria-live="polite"></span></div>
+    </section>
+    <section class="panel results" id="sources">
+      <div class="panel-head"><div><div class="eyebrow">DATA &amp; SOURCES</div><h2>입력값과 출처</h2></div></div>
+      <div class="table-scroll"><table class="comparison provenance"><thead><tr><th>항목</th><th>값 또는 적용 방식</th><th>근거</th></tr></thead><tbody>
+        <tr><td>전국 선로·회선·전선·지지물·애자</td><td>연도·전압별 CSV</td><td>사용자 제공 파일</td></tr>
+        <tr><td>가공 R·X</td><td>0.0315 / 0.390 Ω/km</td><td><a href="#src-impedance">문헌 예시 및 60 Hz 환산</a></td></tr>
+        <tr><td>케이블 R·X, 병렬 수</td><td>0.04 / 0.12 Ω/km, 6회선</td><td>시뮬레이션 가정</td></tr>
+        <tr><td>전압·기준 용량</td><td>345 kV, 1,000 MVA</td><td>등가 모형 가정</td></tr>
+        <tr><td>권역 연결·길이·용량·혼잡</td><td>선로별 입력 표</td><td>시나리오 가정</td></tr>
+        <tr><td>기준 가치</td><td>112.73원/kWh</td><td><a href="#src-kpx">KPX 2025 육지 SMP</a></td></tr>
+        <tr><td>망 사용료</td><td>발전 1.92, 수도권 2.44, 기타 1.42원/kWh</td><td><a href="#src-tariff">2025년 요금 사례</a></td></tr>
+        <tr><td>공급비·피크 가산·운영비·고정비</td><td>20 / 30 / 0.3 / 0</td><td>시나리오 가정</td></tr>
+        <tr><td>손실·조류 계산</td><td>DC 근사와 저항 손실 보정</td><td><a href="#src-loss">FERC 참고</a></td></tr>
+      </tbody></table></div>
+      <h3 class="subhead">현재 적용된 선로값</h3>
+      <p class="footnote">기본은 권역 시나리오 가정, 보정은 전국 CSV 비율과 임피던스 가정의 계산값, 입력은 직접 수정한 값입니다.</p>
+      <div class="table-scroll"><table class="comparison provenance"><thead><tr><th>권역 연결</th><th>용량 MW</th><th>길이 km</th><th>R pu</th><th>X pu</th><th>혼잡 %</th></tr></thead><tbody id="current-lines"></tbody></table></div>
+      <p class="footnote" id="current-mix"></p>
+      <h3 class="subhead">현재 시나리오 입력</h3>
+      <div class="table-scroll"><table class="comparison provenance"><thead><tr><th>항목</th><th>현재 값</th><th>기본값 근거</th></tr></thead><tbody id="current-scenario"></tbody></table></div>
+      <p class="footnote">현재 적용된 R·X는 위 선로별 입력 표에 표시됩니다. 직접 수정한 값은 사용자 입력입니다. 전국 비율은 실제 개별 선로 구성과 다를 수 있습니다.</p>
+      <ol class="sources-list">
+        <li id="src-csv">사용자 제공 파일 · HOME_전력설비_송전설비.csv. 관련 공개 자료는 <a href="https://www.data.go.kr/data/15165666/fileData.do" target="_blank" rel="noreferrer">공공데이터포털 한전 송전설비 현황</a>에서 확인할 수 있습니다.</li>
+        <li id="src-impedance">가공선 예시 · <a href="https://ebrary.net/84137/computer_science/representation_lines" target="_blank" rel="noreferrer">Representation of Lines 표 3.2b</a>. 345 kV 예시의 50 Hz 리액턴스를 주파수에 비례해 60 Hz로 환산했습니다. 저항의 온도 보정은 생략했습니다.</li>
+        <li id="src-kpx">기준 가격 · <a href="https://new.kpx.or.kr/boardDownload.es?bid=0089&list_no=77105&seq=3" target="_blank" rel="noreferrer">전력거래소 2025년 전력시장 통계</a></li>
+        <li id="src-tariff">망 사용료 · <a href="https://journal.keei.re.kr/articles/xml/7Ayk/" target="_blank" rel="noreferrer">에너지경제연구원 연구 표 1</a> 및 <a href="https://cyber.kepco.co.kr/ckepco/front/jsp/CY/H/C/CYHCHP00604.jsp" target="_blank" rel="noreferrer">한전 이용규정</a></li>
+        <li id="src-loss">손실 근사 · <a href="https://www.ferc.gov/sites/default/files/2022-12/marginallosscalculations.pdf" target="_blank" rel="noreferrer">FERC DC 조류 손실 자료</a></li>
+        <li>지도 참고 · <a href="https://psl.gist.ac.kr/psl/sub01_100933.do" target="_blank" rel="noreferrer">GIST 공개 지도</a></li>
+      </ol>
+    </section>
     <footer><b>모델 안내</b> · GIST 공개 지도에서 권역 구분을 참고한 독립적인 축약 모형입니다. 실측 선로 및 실시간 계통과 연결되지 않습니다. <a href="./README.md">계산식·출처 보기 ↗</a></footer>
   </main>
   <script type="module" src="./app.js"></script>
