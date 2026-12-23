@@ -2,498 +2,386 @@
 <html lang="ko">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0b1524">
-  <title>Grid Flow Lab | 전력 흐름 분석</title>
-  <style>
-:root{color-scheme:dark;--bg:#0a1220;--panel:#111e30;--border:#24364c;--muted:#90a4bb;--text:#edf5ff;--cyan:#45dfdb;--blue:#69a9ff;--orange:#ffbe70;--green:#7de5b5}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:Inter,"Pretendard","Malgun Gothic",system-ui,sans-serif;font-size:14px}button,input{font:inherit}button,a{transition:background .15s,color .15s,border-color .15s}a{color:var(--cyan);text-decoration:none}a:hover{text-decoration:underline}button{cursor:pointer;color:var(--text)}.topbar{height:72px;padding:0 max(4vw,24px);display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border);background:#0d1828}.brand,.top-actions,.panel-head,.intro,.toggle-row{display:flex;align-items:center}.brand{gap:12px}.brand-mark{display:grid;place-items:center;width:39px;height:39px;background:linear-gradient(145deg,#5de6dc,#46a8d5);border-radius:12px;color:#072132;font-size:29px;font-weight:900;box-shadow:0 0 25px #45dfdb22}.brand strong{display:block;font-size:19px;letter-spacing:-.7px}.brand small{display:block;font-size:9px;letter-spacing:1.65px;color:var(--muted);margin-top:1px}.top-actions{gap:15px}.status,.live-tag{font-size:12px;color:var(--green);border:1px solid #285647;background:#153a33;padding:6px 10px;border-radius:20px;white-space:nowrap}.status i,.map-badge i{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--green);margin-right:5px;box-shadow:0 0 8px #7de5b577}.ghost{border:1px solid #33485f;background:#172638;border-radius:8px;padding:8px 12px;font-size:12px;font-weight:600}.ghost:hover{background:#23374c;border-color:#52708c}main{max-width:1540px;margin:auto;padding:30px max(4vw,24px) 32px}.intro{justify-content:space-between;gap:20px;margin-bottom:23px}.eyebrow{font-size:10px;letter-spacing:1.8px;font-weight:750;color:var(--cyan)}.eyebrow span{color:#52768b;margin:0 4px}h1,h2,p{margin:0}h1{font-size:clamp(27px,3vw,42px);letter-spacing:-2px;line-height:1.25;margin:5px 0}h2{font-size:21px;letter-spacing:-.9px;margin-top:4px}.intro p,.footnote,.map-note,footer{color:var(--muted);line-height:1.6}.reference{border:1px solid var(--border);padding:9px 13px;border-radius:9px;color:#b6cce1;font-size:12px;white-space:nowrap}.metrics{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-bottom:18px}.metrics article,.panel{border:1px solid var(--border);background:var(--panel);border-radius:14px}.metrics article{padding:16px 17px;min-height:111px;display:flex;flex-direction:column;justify-content:space-between;gap:4px}.metrics span{color:#b4c4d6;font-size:13px;font-weight:600}.metrics strong{font-size:clamp(19px,2.1vw,31px);font-variant-numeric:tabular-nums;letter-spacing:-1px;white-space:nowrap}.metrics small,.toggle-row small{font-size:11px;color:var(--muted)}.metrics .profit{background:linear-gradient(125deg,#163b40,#102a36);border-color:#28605d}.profit strong{color:var(--green)}.workspace{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(290px,.75fr);gap:16px;align-items:start}.panel{min-width:0;overflow:hidden}.panel-head{justify-content:space-between;gap:12px;padding:19px 21px}.map-panel .panel-head{padding-bottom:15px}.map-wrap{position:relative;overflow:hidden;background:#0b192a;border-block:1px solid var(--border)}#map{display:block;width:100%;height:auto;max-height:580px;min-height:320px}.map-badge{position:absolute;top:13px;left:16px;font-size:9px;letter-spacing:1.4px;color:#a4c0d0;background:#102437c9;border:1px solid #294357;border-radius:6px;padding:6px 8px}.legend{display:flex;flex-wrap:wrap;gap:10px 20px;padding:14px 20px 7px;font-size:11px;color:#b6c7d9}.legend span{display:flex;align-items:center;gap:7px}.dot{width:9px;height:9px;border-radius:50%;display:inline-block}.source{background:var(--orange)}.sink{background:var(--cyan)}.line-key{width:19px;height:3px;background:var(--cyan);border-radius:3px}.line-key.idle{background:#577188}.map-note{padding:6px 20px 15px;font-size:12px;min-height:41px}.controls{padding-bottom:16px}.controls .panel-head{padding-bottom:14px}.live-tag{font-size:10px;padding:4px 8px}.control{margin:0 20px 17px}.control label{display:flex;justify-content:space-between;gap:8px;font-weight:650;font-size:13px;align-items:center}output{color:var(--cyan);font-variant-numeric:tabular-nums;font-size:13px;white-space:nowrap}input[type=range]{display:block;width:100%;margin:12px 0 4px;accent-color:var(--cyan);height:5px;cursor:pointer}.range-ends{display:flex;justify-content:space-between;font-size:10px;color:var(--muted);margin-top:7px}.divider{height:1px;background:var(--border);margin:5px 20px 16px}.toggle-row{justify-content:space-between;margin:0 20px 15px}.toggle-row b,.toggle-row small{display:block}.toggle-row small{margin-top:4px}.switch{position:relative;display:block;width:38px;height:22px}.switch input{opacity:0;position:absolute;width:100%;height:100%;margin:0;z-index:1;cursor:pointer}.switch span{position:absolute;inset:0;background:#40536b;border-radius:20px}.switch span:after{content:"";position:absolute;width:16px;height:16px;top:3px;left:3px;background:white;border-radius:50%;transition:transform .2s}.switch input:checked+span{background:#168c84}.switch input:checked+span:after{transform:translateX(16px)}.switch em{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.compact{margin-bottom:14px}details{border-top:1px solid var(--border);margin:0 20px}summary{cursor:pointer;padding:12px 0;font-weight:650;font-size:13px;color:#c4d4e4}.detail-body{display:grid;grid-template-columns:1fr 1fr;gap:9px 12px;padding:0 0 7px}.detail-body label{font-size:11px;color:var(--muted);display:flex;flex-direction:column;gap:5px}.detail-body input,td input{background:#0b1727;border:1px solid #30445c;color:var(--text);border-radius:6px;padding:6px 8px;min-width:0;width:100%;font-variant-numeric:tabular-nums}.demand-fields{grid-template-columns:repeat(3,minmax(0,1fr))}.results{margin-top:16px;padding-bottom:16px}.results .panel-head{padding-bottom:10px}.economics{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;padding:5px 20px}.econ-item{background:#0d1929;border:1px solid var(--border);border-radius:9px;padding:12px}.econ-item span,.econ-item b{display:block}.econ-item span{font-size:11px;color:var(--muted);margin-bottom:5px}.econ-item b{font-size:17px;font-variant-numeric:tabular-nums}.footnote{font-size:12px;margin:7px 20px}.table-scroll{overflow:auto;margin:10px 20px 0}table{border-collapse:collapse;width:100%;min-width:750px;font-size:12px;font-variant-numeric:tabular-nums}th,td{text-align:right;padding:8px 7px;border-bottom:1px solid var(--border);white-space:nowrap}th{color:var(--muted);font-weight:600}th:first-child,td:first-child{text-align:left}td input{width:66px;padding:5px}td input.ratio{width:76px}.load-bar{display:inline-block;width:54px;height:5px;border-radius:8px;background:#263c52;vertical-align:middle;margin-right:5px;overflow:hidden}.load-bar i{display:block;height:100%;background:var(--cyan)}footer{font-size:12px;padding:17px 2px 0}svg text{font-family:inherit;user-select:none}.grid-line{cursor:pointer;outline:none}.grid-line:focus .line-main,.grid-line:hover .line-main{stroke:#fff}.flow-dash{stroke-dasharray:3 15;animation:flow 1.4s linear infinite;pointer-events:none}.paused .flow-dash{animation-play-state:paused}@keyframes flow{to{stroke-dashoffset:-36}}:focus-visible{outline:2px solid var(--cyan);outline-offset:3px}
-@media(max-width:1000px){.workspace{grid-template-columns:minmax(0,1.5fr) minmax(270px,.8fr)}.metrics article{padding:13px 10px}.metrics strong{font-size:19px}.demand-fields{grid-template-columns:1fr 1fr}}
-@media(max-width:760px){main{padding:21px 15px}.topbar{padding:0 15px;height:60px}.workspace{grid-template-columns:1fr}.metrics{grid-template-columns:repeat(2,1fr);gap:8px}.metrics .profit{grid-column:span 2}.metrics article{min-height:83px}.intro{align-items:flex-start}.reference{font-size:10px;padding:7px}.economics{grid-template-columns:repeat(2,1fr)}.panel-head{padding:15px}.map-note,.legend{padding-left:15px}.top-actions{gap:7px}.brand small{font-size:8px}#map{min-height:0}}
-@media(prefers-reduced-motion:reduce){.flow-dash{animation:none}}
-.detail-body .check-label{flex-direction:row;align-items:center;grid-column:1/-1}.detail-body .check-label input{width:auto;accent-color:var(--cyan)}
-.subhead{font-size:15px;margin:16px 20px 4px;color:#c4d4e4}.comparison{min-width:550px}
-.map-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}#gist-frame{width:100%;height:480px;border:0;background:#0b192a}button:disabled{opacity:.45;cursor:default}
-.year-select{display:flex;align-items:center;gap:8px;color:var(--muted)}select{background:#0b1727;color:var(--text);border:1px solid #30445c;border-radius:6px;padding:7px}.stat-details{margin-top:14px}.stat-details .detail-body{display:block}.stat-details .detail-body label{max-width:180px}.calibration-fields{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin:12px 20px}.calibration-fields label{display:flex;flex-direction:column;gap:6px;color:var(--muted);font-size:12px}.calibration-fields input{background:#0b1727;color:var(--text);border:1px solid #30445c;border-radius:6px;padding:8px;min-width:0;width:100%}.apply-row{display:flex;align-items:center;gap:12px;margin:12px 20px;flex-wrap:wrap}#mix-status,.sources-list{color:var(--muted);font-size:12px;line-height:1.7}.sources-list{padding:0 24px 0 42px}.sources-list li{margin:6px 0}.provenance{min-width:650px}.provenance td,.provenance th{text-align:left;white-space:normal}
-.origin{display:inline-block;color:var(--muted);font-size:10px;background:#1d3046;border-radius:4px;padding:2px 4px;white-space:nowrap}
-@media(max-width:760px){.calibration-fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
-
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Grid Flow Lab · 계통 흐름 분석</title>
+  <style>:root{color-scheme:dark;--bg:#101923;--panel:#182530;--line:#30424e;--text:#edf4f4;--muted:#a4b5bd;--accent:#5ce1c4;--gold:#ffc571;--red:#ff7770;font-family:Inter,"Noto Sans KR","Malgun Gothic",system-ui,sans-serif}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-size:14px;line-height:1.55}button,input{font:inherit}button,.filebtn{cursor:pointer}button,input[type=number],input[type=search]{border:1px solid var(--line);background:#111d27;color:var(--text);border-radius:8px;padding:8px 12px}button:hover,.filebtn:hover{border-color:var(--accent)}button:disabled{opacity:.4;cursor:default}button:focus-visible,input:focus-visible,.filebtn:focus-within{outline:2px solid var(--accent);outline-offset:2px}[hidden]{display:none!important}
+.top{height:70px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 max(24px,calc((100vw - 1500px)/2));background:#14202a}.brand,.topright,.panel-head,.map-actions,.pager{display:flex;align-items:center;gap:12px}.mark{width:38px;height:38px;border-radius:12px;background:var(--accent);color:#10251f;display:grid;place-items:center;font-size:26px;font-weight:900}.brand strong{font-size:19px;letter-spacing:-.6px;display:block;line-height:1.2}.brand small,.eyebrow{font-size:10px;letter-spacing:1.6px;font-weight:750;color:var(--accent)}.brand small{color:var(--muted);letter-spacing:1px}.badge,.filebtn{border:1px solid var(--line);border-radius:20px;padding:6px 12px;font-size:12px}.badge{color:var(--muted)}.filebtn{color:#10251f;background:var(--accent);border-color:var(--accent);font-weight:750}
+main{max-width:1548px;margin:auto;padding:26px 24px 48px}.intro{margin:4px 0 22px}.intro h1{font-size:clamp(27px,3.4vw,44px);letter-spacing:-2px;line-height:1.2;margin:5px 0 6px}.intro p,.muted,.sources p{color:var(--muted)}.intro p{margin:0;font-size:15px}.notice{border:1px solid #76633b;background:#302a1d;color:#ffe0a5;padding:14px;border-radius:12px;margin-bottom:16px}
+.metrics{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-bottom:16px}.metrics article,.panel{background:var(--panel);border:1px solid var(--line);border-radius:15px}.metrics article{padding:15px 16px;min-width:0}.metrics span,.metrics small{display:block;color:var(--muted);font-size:12px}.metrics strong{font-size:clamp(19px,2.15vw,32px);line-height:1.35;letter-spacing:-1.1px;display:block;white-space:nowrap;font-variant-numeric:tabular-nums}.metrics .profit{background:linear-gradient(135deg,#174c43,#17332f);border-color:#267563}.profit strong{color:var(--accent)}
+.workspace{display:grid;grid-template-columns:minmax(0,1fr) 322px;align-items:start;gap:16px}.panel{padding:19px;min-width:0}.panel-head{justify-content:space-between;flex-wrap:wrap;margin-bottom:13px}h2{font-size:21px;letter-spacing:-.8px;line-height:1.3;margin:3px 0 0}.map-actions button,.pager button{font-size:12px}.map-wrap{position:relative;overflow:hidden;border-radius:11px;background:#dbe9e6;border:1px solid #42605e;height:clamp(430px,49vw,650px)}canvas{width:100%;height:100%;display:block;touch-action:none;cursor:crosshair}.map-hint{position:absolute;bottom:10px;left:10px;border-radius:8px;background:#14252be0;color:#eef9f6;padding:4px 9px;font-size:11px;pointer-events:none}.legend{display:flex;gap:15px;flex-wrap:wrap;color:var(--muted);font-size:12px;margin:11px 0}.legend span{display:flex;align-items:center;gap:6px}.dot{width:9px;height:9px;display:inline-block;border-radius:50%}.teal{background:#37a998}.amber{background:#d49227}.red{background:#e65351}.dash{width:14px;border-top:2px dashed #9faeb3}.detail{border-top:1px solid var(--line);padding-top:12px;color:var(--muted);font-size:13px;min-height:49px}.detail b{color:var(--text)}.detail input[type=range]{max-width:320px;display:block}
+fieldset{border:0;border-top:1px solid var(--line);padding:12px 0 0;margin:17px 0 0;min-width:0}legend{padding:0 7px 0 0;color:var(--text);font-weight:750;font-size:14px}.range-label{display:flex;justify-content:space-between;gap:4px;align-items:center;font-size:13px;font-weight:650;margin:8px 0 4px}output{color:var(--accent);font-variant-numeric:tabular-nums}input[type=range],input[type=checkbox]{accent-color:var(--accent)}input[type=range]{width:100%;margin:5px 0}.controls small{display:block;color:var(--muted);font-size:11px}.fields{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:10px}.fields label{color:var(--muted);font-size:11px;min-width:0}.fields input{display:block;width:100%;padding:7px 8px;margin-top:3px;font-size:14px;font-variant-numeric:tabular-nums}.check{display:flex;gap:7px;align-items:center;margin-top:9px;font-size:13px}.wide{width:100%;margin-top:16px}
+.results,.sources{margin-top:16px}.result-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:14px}.result-row{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding:8px 0;color:var(--muted)}.result-row b{color:var(--text);font-variant-numeric:tabular-nums;text-align:right}.result-row.total b{color:var(--accent)}.bar{height:6px;border-radius:5px;background:#263944;overflow:hidden;margin:4px 0 10px}.bar i{display:block;height:100%;background:var(--accent)}.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;white-space:nowrap;font-size:12px;font-variant-numeric:tabular-nums}th,td{text-align:right;border-bottom:1px solid var(--line);padding:9px 10px}th{color:var(--muted);font-weight:600}th:first-child,td:first-child{text-align:left}tbody tr{cursor:pointer}tbody tr:hover,tbody tr.selected{background:#203c3a}.pager{justify-content:flex-end;margin-top:12px;color:var(--muted)}.sources p{margin:9px 0}.source-list{display:grid;grid-template-columns:1fr 1fr;gap:0 24px}.source-list b{color:var(--text)}a{color:var(--accent)}code{color:#d5eee6;overflow-wrap:anywhere}footer{text-align:center;color:var(--muted);padding:18px;border-top:1px solid var(--line);font-size:12px}
+@media(max-width:980px){.workspace{grid-template-columns:1fr 290px}.metrics article{padding:12px 9px}.metrics strong{font-size:19px}.panel{padding:14px}}@media(max-width:760px){main{padding:18px 12px 30px}.top{padding:0 12px}.badge{display:none}.workspace,.result-grid,.source-list{grid-template-columns:1fr}.metrics{grid-template-columns:repeat(2,1fr)}.metrics .profit{grid-column:span 2}.map-wrap{height:440px}.controls{order:-1}.panel-head input{width:100%}}
 </style>
 </head>
 <body>
-  <header class="topbar">
-    <div class="brand"><span class="brand-mark" aria-hidden="true">ϟ</span><div><strong>Grid Flow Lab</strong><small>POWER SYSTEMS SIMULATOR</small></div></div>
-    <div class="top-actions"><span class="status"><i></i> 모의계통</span><button id="reset" class="ghost">↺ 초기화</button></div>
+  <header class="top"><div class="brand"><span class="mark">ϟ</span><div><strong>Grid Flow Lab</strong><small>POWER SYSTEM SIMULATOR</small></div></div>
+    <div class="topright"><span id="status" class="badge">계통 파일 대기</span><label class="filebtn">계통 파일 열기<input id="file" type="file" accept=".json,application/json" hidden></label></div>
   </header>
   <main>
-    <section class="intro"><div><div class="eyebrow">ENERGY ANALYTICS <span>/</span> KOREA</div><h1>전력 흐름 최적화</h1><p>호남권 잉여전력의 지역 간 전달과 경제성을 비교합니다.</p></div><a class="reference" href="https://psl.gist.ac.kr/psl/sub01_100933.do" target="_blank" rel="noreferrer">GIST 원본 지도 ↗</a></section>
+    <section class="intro"><div class="eyebrow">KOREA GRID · OFFLINE ANALYSIS</div>
+      <h1>전력 흐름과 경제성 분석</h1><p>모선과 선로 연결을 따라 잉여전력의 전달 가능량, 손실과 순편익을 비교합니다.</p></section>
+    <div id="empty" class="notice">계통 자료를 열어 시작하세요. CSV에서 생성한 <b>grid-model.json</b>을 선택하면 이 브라우저에서만 처리합니다. 생성 방법은 아래 안내에 있습니다.</div>
     <section class="metrics" aria-label="계산 결과">
-      <article><span>출력제어 발생량</span><strong id="m-curtail">—</strong><small>우회 전 잉여전력</small></article>
-      <article><span>수요지 도달량</span><strong id="m-delivered">—</strong><small>손실 제외 공급량</small></article>
-      <article><span>선로 손실량</span><strong id="m-loss">—</strong><small>저항에 따른 추정 손실</small></article>
-      <article><span>최종 폐기량</span><strong id="m-waste">—</strong><small>활용하지 못한 잉여전력</small></article>
-      <article class="profit"><span>순편익 추정</span><strong id="m-profit">—</strong><small>미우회 대비 · 원</small></article>
+      <article><span>출력제어 잉여전력</span><strong id="m-surplus">—</strong><small>호남권 입력값</small></article>
+      <article><span>수요지 구제 도달량</span><strong id="m-delivered">—</strong><small>세 권역 합계</small></article>
+      <article><span>추가 선로 손실량</span><strong id="m-loss">—</strong><small>기준 대비 변화</small></article>
+      <article><span>최종 미활용량</span><strong id="m-waste">—</strong><small>잉여전력 − 투입량</small></article>
+      <article class="profit"><span>추정 순편익</span><strong id="m-net">—</strong><small id="m-hours">설정 시간 기준</small></article>
     </section>
     <div class="workspace">
       <section class="panel map-panel">
-        <div class="panel-head"><div><div class="eyebrow">NETWORK VIEW</div><h2>권역별 전력 흐름</h2></div><div class="map-actions"><button id="original" class="ghost" aria-pressed="false">원본 지도</button><button id="animate" class="ghost" aria-pressed="true">Ⅱ 흐름 정지</button></div></div>
-        <div class="map-wrap" id="map-wrap"><svg id="map" viewBox="0 0 760 560" role="img" aria-label="한국 권역별 모의 송전 흐름 지도"></svg><div class="map-badge"><i></i> SIMULATION</div></div>
-        <div id="original-map" hidden><iframe id="gist-frame" title="GIST 공개 전력망 지도" loading="lazy"></iframe><p class="footnote">GIST 공개 지도입니다. <a href="https://yskimpsl.github.io/GIST-test-system/grid_map_reconstructed.html" target="_blank" rel="noreferrer">새 창에서 열기 ↗</a></p></div>
-        <div class="legend"><span><i class="dot source"></i> 잉여전력 공급</span><span><i class="dot sink"></i> 수요 권역</span><span><i class="line-key"></i> 전력 흐름</span><span><i class="line-key idle"></i> 유휴 선로</span></div>
-        <div class="map-note" id="line-detail">선로를 선택하면 흐름과 손실을 확인할 수 있습니다.</div>
+        <div class="panel-head"><div><div class="eyebrow">NETWORK VIEW</div><h2>송전 계통 지도</h2></div>
+          <div class="map-actions"><button id="reset-map">지도 초기화</button><button id="animate" aria-pressed="true">흐름 정지</button></div></div>
+        <div class="map-wrap"><canvas id="map" aria-label="모선 좌표와 선로 연결 지도"></canvas><div class="map-hint">선로 선택 · 휠 확대 · 드래그 이동</div></div>
+        <div class="legend"><span><i class="dot teal"></i>낮은 이용률</span><span><i class="dot amber"></i>높은 이용률</span><span><i class="dot red"></i>정격 초과</span><span><i class="dash"></i>직류 연결</span></div>
+        <div id="detail" class="detail">지도에서 선로를 선택하면 연결 모선과 입력값을 확인할 수 있습니다.</div>
       </section>
       <aside class="panel controls">
-        <div class="panel-head"><div><div class="eyebrow">SCENARIO</div><h2>시나리오 설정</h2></div><span class="live-tag">자동 계산</span></div>
-        <div class="control"><label for="surplus">호남권 잉여전력 <output id="o-surplus"></output></label><input id="surplus" type="range" min="0" max="6000" step="50" value="2500"><div class="range-ends"><span>0 MW</span><span>6,000 MW</span></div></div>
-        <div class="control"><label for="congestion">전체 선로 혼잡도 <output id="o-congestion"></output></label><input id="congestion" type="range" min="0" max="95" step="1" value="30"><div class="range-ends"><span>0%</span><span>95%</span></div></div>
-        <div class="control"><label for="duration">계산 시간 <output id="o-duration"></output></label><input id="duration" type="range" min="0.5" max="24" step="0.5" value="1"></div>
-        <div class="divider"></div>
-        <div class="toggle-row"><div><b>수도권 피크 시간</b><small>피크 가치를 추가 반영</small></div><label class="switch"><input id="peak" type="checkbox" checked><span></span><em>피크 시간 적용</em></label></div>
-        <div class="control compact"><label for="premium">피크 가산 가치 <output id="o-premium"></output></label><input id="premium" type="range" min="0" max="150" step="5" value="30"></div>
-        <details><summary>가격 및 비용 설정</summary><div class="detail-body">
-          <label>기준 가치 (원/kWh)<input id="price" type="number" min="0" max="1000" step="0.01" value="112.73"></label>
-          <label>공급 변동비 (원/kWh)<input id="cost" type="number" min="0" max="1000" step="1" value="20"></label>
-          <label>선로 운영비 (원/kWh·100km)<input id="fee" type="number" min="0" max="100" step="0.01" value="0.3"></label>
-          <label>운영 고정비 (원/회)<input id="fixed" type="number" min="0" max="1000000000" step="10000" value="0"></label>
-          <label>발전측 망 사용료 (원/kWh)<input id="tar-gen" type="number" min="0" max="100" step="0.01" value="1.92"></label>
-          <label>수도권 망 사용료 (원/kWh)<input id="tar-cap" type="number" min="0" max="100" step="0.01" value="2.44"></label>
-          <label>비수도권 망 사용료 (원/kWh)<input id="tar-other" type="number" min="0" max="100" step="0.01" value="1.42"></label>
-          <label class="check-label"><input id="tar-on" type="checkbox" checked> 망 사용요금 반영</label>
-        </div></details>
-        <details open><summary>수요 권역 한도</summary><div class="detail-body demand-fields">
-          <label>수도권 (MW)<input id="d-cap" type="number" min="0" max="10000" value="1800" step="50"></label>
-          <label>충청권 (MW)<input id="d-cen" type="number" min="0" max="10000" value="650" step="50"></label>
-          <label>영남권 (MW)<input id="d-yeo" type="number" min="0" max="10000" value="700" step="50"></label>
-        </div></details>
+        <div class="eyebrow">SCENARIO</div><h2>시나리오 설정</h2>
+        <fieldset><legend>전력과 혼잡도</legend>
+          <label class="range-label" for="surplus">호남권 잉여전력 <output id="v-surplus"></output></label><input id="surplus" type="range" min="0" max="6000" step="50" value="2500">
+          <label class="range-label" for="congestion">잔여 여유용량 제한 <output id="v-congestion"></output></label><input id="congestion" type="range" min="0" max="100" step="1" value="20">
+          <small>기준 조류를 제외한 여유용량 중 사용할 수 없는 비율입니다.</small>
+          <div class="fields" id="demands">
+            <label>수도권 구제 한도 (MW)<input id="d0" type="number" min="0" value="1800"></label>
+            <label>충청 구제 한도 (MW)<input id="d1" type="number" min="0" value="650"></label>
+            <label>영남 구제 한도 (MW)<input id="d2" type="number" min="0" value="700"></label>
+            <label>지속 시간 (h)<input id="hours" type="number" min="0" step="0.5" value="4"></label>
+          </div>
+        </fieldset>
+        <fieldset><legend>가치와 비용</legend><div class="fields">
+          <label>공급 가치 (원/kWh)<input id="price" type="number" min="0" step="any" value="120.39"></label>
+          <label>수도권 피크 가산 (원/kWh)<input id="premium" type="number" min="0" step="any" value="30"></label>
+          <label>추가 발전비 (원/kWh)<input id="cost" type="number" min="0" step="any" value="20"></label>
+          <label>선로 이용비 (원/kWh·100km)<input id="fee" type="number" min="0" step="any" value="0.3"></label>
+          <label>고정비 (원)<input id="fixed" type="number" min="0" value="0"></label>
+          </div><label class="check"><input id="peak" type="checkbox" checked> 수도권 피크 가치 적용</label>
+          <label class="check"><input id="tariffOn" type="checkbox"> 별도 이용요금 적용</label>
+          <div class="fields" id="tariff-fields" hidden>
+            <label>발전 측 (원/kWh)<input id="tarGen" type="number" min="0" step="any" value="1.92"></label>
+            <label>수도권 (원/kWh)<input id="tarCap" type="number" min="0" step="any" value="2.44"></label>
+            <label>기타 수요지 (원/kWh)<input id="tarOther" type="number" min="0" step="any" value="1.42"></label>
+          </div>
+        </fieldset>
+        <button id="reset-settings" class="wide">설정 초기화</button>
       </aside>
     </div>
-    <section class="panel results"><div class="panel-head"><div><div class="eyebrow">ECONOMICS</div><h2>경제성 계산 내역</h2></div><span id="decision" class="live-tag"></span></div>
-      <div class="economics" id="economics"></div><p class="footnote">수요지 가치는 회피비용의 대용값입니다. 공급 변동비에는 선로 손실을 보충하는 발전량이 포함됩니다. 망 사용료는 계약별 적용 여부가 달라질 수 있으며 기본요금은 고정비에 입력할 수 있습니다.</p>
-      <h3 class="subhead">수요지별 단독 공급 비교</h3>
-      <p class="footnote">각 수요지만 활성화한 경우입니다. 전력은 선로 임피던스에 따라 여러 선로로 분산됩니다.</p>
-      <div class="table-scroll"><table class="comparison"><thead><tr><th>수요지</th><th>도달 MWh</th><th>손실 MWh</th><th>수요지 가치</th><th>총비용</th><th>순편익</th></tr></thead><tbody id="comparisons"></tbody></table></div>
+    <section class="panel results"><div class="eyebrow">ECONOMICS</div><h2>권역별 전달과 비용</h2>
+      <div class="result-grid"><div id="dest-results"></div><div id="cost-results"></div></div>
+      <p id="balance" class="muted"></p>
     </section>
-    <section class="panel results"><div class="panel-head"><div><div class="eyebrow">LINE PARAMETERS</div><h2>선로별 입력 및 결과</h2></div><button id="export" class="ghost">↓ 결과 CSV</button></div>
-      <p class="footnote">각 선로의 용량, 길이, 저항·리액턴스 및 혼잡도를 수정할 수 있습니다. 모든 선로 값은 권역 간 등가 선로의 예시값입니다.</p>
-      <div class="table-scroll"><table><thead><tr><th>권역 연결</th><th>용량 MW</th><th>길이 km</th><th>R (pu)</th><th>X (pu)</th><th>혼잡 %</th><th>흐름 MW</th><th>손실 MW</th><th>운영비</th><th>가용용량 이용률</th></tr></thead><tbody id="lines"></tbody></table></div>
+    <section class="panel results"><div class="panel-head"><div><div class="eyebrow">LINE REGISTER</div><h2>선로별 입력과 흐름</h2></div>
+      <input id="search" type="search" placeholder="선로 또는 모선 검색" aria-label="선로 검색"></div>
+      <div class="table-wrap"><table><thead><tr><th>선로 / 연결</th><th>kV</th><th>km</th><th>R (pu)</th><th>X (pu)</th><th>정격 MVA</th><th>기준 MW</th><th>변화 MW</th><th>이용률</th></tr></thead><tbody id="line-rows"></tbody></table></div>
+      <div class="pager"><button id="prev">이전</button><span id="page">—</span><button id="next">다음</button></div>
     </section>
-    <section class="panel results" id="data-section">
-      <div class="panel-head"><div><div class="eyebrow">TRANSMISSION STATISTICS</div><h2>전국 송전설비 통계</h2></div><label class="year-select">연도 <select id="stat-year"></select></label></div>
-      <p class="footnote">제공된 CSV의 전압별 전국 합계입니다. 개별 선로의 위치, 임피던스 또는 허용전력은 포함되지 않습니다.</p>
-      <div class="table-scroll"><table class="comparison"><thead><tr><th>전압</th><th>가공 km</th><th>지중 km</th><th>수중 km</th><th>선로 km</th><th>회선 km</th><th>전선 km</th><th>지지물 기</th><th>애자 개</th></tr></thead><tbody id="stat-rows"></tbody></table></div>
-      <details class="stat-details"><summary>CSV 세부 항목 보기</summary><div class="detail-body"><label>전압 <select id="stat-kv"></select></label></div><div id="stat-detail" class="table-scroll"></div></details>
-      <div class="divider"></div>
-      <h3 class="subhead">전국 비율을 이용한 선로 보정</h3>
-      <p class="footnote">345 kV 전국 선로 길이 비율로 가공·케이블 임피던스를 가중합니다. 권역 선로는 모두 345 kV 등가로 가정합니다. 실제 회선의 측정값은 아닙니다.</p>
-      <div class="calibration-fields">
-        <label>등가 병렬 회선 수<input id="mix-circuits" type="number" min="1" max="30" step="1" value="6"></label>
-        <label>가공 R (Ω/km)<input id="mix-or" type="number" min="0" max="1" step="0.0001" value="0.0315"></label>
-        <label>가공 X (Ω/km)<input id="mix-ox" type="number" min="0.001" max="2" step="0.001" value="0.390"></label>
-        <label>케이블 R (Ω/km)<input id="mix-cr" type="number" min="0" max="1" step="0.001" value="0.04"></label>
-        <label>케이블 X (Ω/km)<input id="mix-cx" type="number" min="0.001" max="2" step="0.001" value="0.12"></label>
+    <section class="panel sources"><div class="eyebrow">METHOD & SOURCES</div><h2>입력값과 출처</h2>
+      <p>제공된 계통 파일의 연결과 값을 사용한 오프라인 근사입니다. 공개 시험계통은 실시간 계측망이나 운영 지시 시스템이 아닙니다.</p>
+      <div class="source-list">
+        <p><b>모선·지도</b> · 제공된 bus.csv의 이름, 권역, 전압, 위도·경도. 선은 모선 좌표를 직선으로 연결하며 실제 지상 경로를 나타내지 않습니다. 해안과 국경 배경은 <a href="https://www.naturalearthdata.com/downloads/50m-cultural-vectors/50m-admin-0-countries/" target="_blank" rel="noopener">Natural Earth 1:50m</a> 자료입니다.</p>
+        <p><b>선로·변압기</b> · line.csv, trafo2w.csv, trafo3w.csv의 연결, R·X, 정격, 길이. 3권선은 별형 등가로 변환합니다. HVDC 표기 선로는 고정 연결로 표시하고 AC 조류 계산에서 제외합니다.</p>
+        <p><b>발전·수요</b> · gen.csv의 운전 중 호남권 발전기 여유출력 비중과 load.csv의 권역별 유효부하 비중으로 주입·인출을 분배합니다. case.csv의 주파수와 버전을 사용합니다. 기준 각도는 bus.csv의 va_deg입니다.</p>
+        <p><b>계산</b> · 100 MVA 기준을 가정한 선형 DC 조류와 PTDF를 사용합니다. 추가 손실은 R × (변경 조류² − 기준 조류²) / 100으로 계산합니다. 손실은 사후 보정하며 조류에 재주입하지 않습니다. 정격 MVA는 역률 1에서 MW 한도로 근사합니다.</p>
+        <p><b>제약</b> · 기존 과부하는 악화시키지 않고, 혼잡도는 남은 여유용량을 줄입니다. HVDC 운전 변경, 전압·무효전력, 고장 시 안정도, 발전기 기동·램프 제약은 계산하지 않습니다. 권역 배분은 격자 탐색과 주변 재탐색의 근사해입니다.</p>
+        <p><b>경제성</b> · 공급 가치 120.39원/kWh는 2025년 7월 평균 SMP를 대용값으로 사용합니다. 선택 요금 1.92·2.44·1.42원/kWh는 2025년 논문 표 1의 비수도권 발전·수도권 수요·비수도권 수요 사용요금 사례입니다. 피크 가산 30, 발전비 20, 거리비 0.3은 가정값입니다. 선로 이용비는 추가 조류 절댓값 × 길이 / 100을 합산합니다. 요금은 계약과 중복 여부에 맞춰 조정하세요. <a href="https://journal.keei.re.kr/articles/xml/7Ayk/" target="_blank" rel="noopener">에너지경제연구 논문</a></p>
+        <p><b>참고</b> · <a href="https://psl.gist.ac.kr/psl/sub01_100933.do" target="_blank" rel="noopener">GIST 전력망 지도</a> · <a href="https://psl.gist.ac.kr/prog/bbsArticle/BBSMSTR_000000012527/list.do" target="_blank" rel="noopener">GIST 시험계통 자료</a> · <a href="https://arxiv.org/abs/2606.12791" target="_blank" rel="noopener">GIST Korea 시험계통 논문</a>. 100 MVA 기준은 제공된 case.csv에 명시되지 않아 동일 계열 문헌을 참고해 가정했습니다.</p>
+        <p><b>파일 생성</b> · 저장소에서 NumPy 설치 후 <code>python prepare-grid.py CSV폴더 grid-model.json</code>을 실행하세요. 생성 파일을 위에서 열면 됩니다. 자료는 외부 서버로 전송하지 않습니다.</p>
       </div>
-      <div class="apply-row"><button id="apply-mix" class="ghost">선택 연도 비율로 R·X 적용</button><span id="mix-status" aria-live="polite"></span></div>
     </section>
-    <section class="panel results" id="sources">
-      <div class="panel-head"><div><div class="eyebrow">DATA &amp; SOURCES</div><h2>입력값과 출처</h2></div></div>
-      <div class="table-scroll"><table class="comparison provenance"><thead><tr><th>항목</th><th>값 또는 적용 방식</th><th>근거</th></tr></thead><tbody>
-        <tr><td>전국 선로·회선·전선·지지물·애자</td><td>연도·전압별 CSV</td><td>사용자 제공 파일</td></tr>
-        <tr><td>가공 R·X</td><td>0.0315 / 0.390 Ω/km</td><td><a href="#src-impedance">문헌 예시 및 60 Hz 환산</a></td></tr>
-        <tr><td>케이블 R·X, 병렬 수</td><td>0.04 / 0.12 Ω/km, 6회선</td><td>시뮬레이션 가정</td></tr>
-        <tr><td>전압·기준 용량</td><td>345 kV, 1,000 MVA</td><td>등가 모형 가정</td></tr>
-        <tr><td>권역 연결·길이·용량·혼잡</td><td>선로별 입력 표</td><td>시나리오 가정</td></tr>
-        <tr><td>기준 가치</td><td>112.73원/kWh</td><td><a href="#src-kpx">KPX 2025 육지 SMP</a></td></tr>
-        <tr><td>망 사용료</td><td>발전 1.92, 수도권 2.44, 기타 1.42원/kWh</td><td><a href="#src-tariff">2025년 요금 사례</a></td></tr>
-        <tr><td>공급비·피크 가산·운영비·고정비</td><td>20 / 30 / 0.3 / 0</td><td>시나리오 가정</td></tr>
-        <tr><td>손실·조류 계산</td><td>DC 근사와 저항 손실 보정</td><td><a href="#src-loss">FERC 참고</a></td></tr>
-      </tbody></table></div>
-      <h3 class="subhead">현재 적용된 선로값</h3>
-      <p class="footnote">기본은 권역 시나리오 가정, 보정은 전국 CSV 비율과 임피던스 가정의 계산값, 입력은 직접 수정한 값입니다.</p>
-      <div class="table-scroll"><table class="comparison provenance"><thead><tr><th>권역 연결</th><th>용량 MW</th><th>길이 km</th><th>R pu</th><th>X pu</th><th>혼잡 %</th></tr></thead><tbody id="current-lines"></tbody></table></div>
-      <p class="footnote" id="current-mix"></p>
-      <h3 class="subhead">현재 시나리오 입력</h3>
-      <div class="table-scroll"><table class="comparison provenance"><thead><tr><th>항목</th><th>현재 값</th><th>기본값 근거</th></tr></thead><tbody id="current-scenario"></tbody></table></div>
-      <p class="footnote">현재 적용된 R·X는 위 선로별 입력 표에 표시됩니다. 직접 수정한 값은 사용자 입력입니다. 전국 비율은 실제 개별 선로 구성과 다를 수 있습니다.</p>
-      <ol class="sources-list">
-        <li id="src-csv">사용자 제공 파일 · HOME_전력설비_송전설비.csv. 관련 공개 자료는 <a href="https://www.data.go.kr/data/15165666/fileData.do" target="_blank" rel="noreferrer">공공데이터포털 한전 송전설비 현황</a>에서 확인할 수 있습니다.</li>
-        <li id="src-impedance">가공선 예시 · <a href="https://ebrary.net/84137/computer_science/representation_lines" target="_blank" rel="noreferrer">Representation of Lines 표 3.2b</a>. 345 kV 예시의 50 Hz 리액턴스를 주파수에 비례해 60 Hz로 환산했습니다. 저항의 온도 보정은 생략했습니다.</li>
-        <li id="src-kpx">기준 가격 · <a href="https://new.kpx.or.kr/boardDownload.es?bid=0089&list_no=77105&seq=3" target="_blank" rel="noreferrer">전력거래소 2025년 전력시장 통계</a></li>
-        <li id="src-tariff">망 사용료 · <a href="https://journal.keei.re.kr/articles/xml/7Ayk/" target="_blank" rel="noreferrer">에너지경제연구원 연구 표 1</a> 및 <a href="https://cyber.kepco.co.kr/ckepco/front/jsp/CY/H/C/CYHCHP00604.jsp" target="_blank" rel="noreferrer">한전 이용규정</a></li>
-        <li id="src-loss">손실 근사 · <a href="https://www.ferc.gov/sites/default/files/2022-12/marginallosscalculations.pdf" target="_blank" rel="noreferrer">FERC DC 조류 손실 자료</a></li>
-        <li>지도 참고 · <a href="https://psl.gist.ac.kr/psl/sub01_100933.do" target="_blank" rel="noreferrer">GIST 공개 지도</a></li>
-      </ol>
-    </section>
-    <footer><b>모델 안내</b> · GIST 공개 지도에서 권역 구분을 참고한 독립적인 축약 모형입니다. 실측 선로 및 실시간 계통과 연결되지 않습니다. <a href="./README.md">계산식·출처 보기 ↗</a></footer>
   </main>
-  <script type="module">
-export const TRANSMISSION_STATS = [{"year":2025,"kv":765,"route":[552372.0,0.0,0.0,552372.0],"circuit":[1024816.0,0.0,0.0,1024816.0],"conductor":[18446688.0,0.0,0.0,18446688.0],"supports":[1075.0,0.0,0.0,0.0,0.0,0.0,1075.0],"insulators":[null,null,null,840276.0,9936.0,0.0,0.0,0.0,850212.0]},{"year":2025,"kv":345,"route":[4550230.0,237905.7833,0.0,4788135.783],"circuit":[9619467.0,574671.5667,0.0,10194138.57],"conductor":[102507204.0,2275377.4,0.0,104782581.4],"supports":[12478.0,0.0,115.0,0.0,0.0,14.0,12607.0],"insulators":[null,null,null,3937815.0,202825.0,6055.0,1102.0,118.0,4147915.0]},{"year":2025,"kv":154,"route":[8703892.0,2396206.922,6620.0,11106718.92],"circuit":[19892161.75,4384366.067,13240.0,24289767.82],"conductor":[87450470.0,14578542.3,119160.0,102148172.3],"supports":[27313.0,65.0,970.0,0.0,0.0,55.0,28403.0],"insulators":[null,null,null,5546598.0,261139.0,11041.0,4855.0,885.0,5824518.0]},{"year":2025,"kv":66,"route":[68517.0,1401.0,0.0,69918.0],"circuit":[82457.0,1401.0,0.0,83858.0],"conductor":[244374.0,4203.0,0.0,248577.0],"supports":[195.0,30.0,19.0,0.0,0.0,0.0,244.0],"insulators":[null,null,null,12611.0,0.0,0.0,0.0,0.0,12611.0]},{"year":2024,"kv":765,"route":[551849.0,0.0,0.0,551849.0],"circuit":[1023770.0,0.0,0.0,1023770.0],"conductor":[18427860.0,0.0,0.0,18427860.0],"supports":[1075.0,0.0,0.0,0.0,0.0,0.0,1075.0],"insulators":[null,null,null,840096.0,9936.0,0.0,0.0,0.0,850032.0]},{"year":2024,"kv":345,"route":[4499233.0,230848.6166667,0.0,4730081.6166667],"circuit":[9509197.0,561101.23333329,0.0,10070298.2333333],"conductor":[101034378.0,2154876.4,0.0,103189254.4],"supports":[12347.0,0.0,108.0,0.0,0.0,8.0,12463.0],"insulators":[null,null,null,3877937.0,200806.0,5764.0,1038.0,118.0,4085663.0]},{"year":2024,"kv":154,"route":[8695466.0,2376987.73888916,6606.66666668,11079060.4055558],"circuit":[19861648.7546153,4311642.36666663,13213.33333334,24186504.4546152],"conductor":[86841338.0,14249743.7,39640.0,101130721.7],"supports":[27334.0,58.0,929.0,0.0,0.0,40.0,28361.0],"insulators":[null,null,null,5736564.0,259767.0,10695.0,4898.0,885.0,6012809.0]},{"year":2024,"kv":66,"route":[68517.0,1401.0,0.0,69918.0],"circuit":[82457.0,1401.0,0.0,83858.0],"conductor":[244374.0,4203.0,0.0,248577.0],"supports":[195.0,30.0,19.0,0.0,0.0,0.0,244.0],"insulators":[null,null,null,12611.0,0.0,0.0,0.0,0.0,12611.0]},{"year":2024,"kv":180,"route":[29077.0,5173.45,96422.0,130672.45],"circuit":[29249.0,9494.45,192844.0,231587.45],"conductor":[58498.0,10346.9,192844.0,261688.9],"supports":[0.0,0.0,26.0,600.0,0.0,1.0,627.0],"insulators":[null,null,null,3814.0,0.0,0.0,0.0,0.0,3814.0]},{"year":2023,"kv":765,"route":[551849.0,0.0,0.0,551849.0],"circuit":[1023770.0,0.0,0.0,1023770.0],"conductor":[18427860.0,0.0,0.0,18427860.0],"supports":[1075.0,0.0,0.0,0.0,0.0,0.0,1075.0],"insulators":[null,null,null,840096.0,9936.0,0.0,0.0,0.0,850032.0]},{"year":2023,"kv":345,"route":[4492779.0,195907.45000003,0.0,4688686.45000003],"circuit":[9503597.0,490278.89999997,0.0,9993875.89999997],"conductor":[100955496.0,1839425.4,0.0,102794921.4],"supports":[12328.0,0.0,103.0,0.0,0.0,6.0,12437.0],"insulators":[null,null,null,3875509.0,200815.0,5596.0,1029.0,118.0,4083067.0]},{"year":2023,"kv":154,"route":[8668111.0,2330210.21111133,2206.66666668,11000527.877778],"circuit":[19800567.7546153,4198020.53333329,4413.33333334,24003001.6212819],"conductor":[86426900.0,13852286.7,13240.00000002,100292426.7],"supports":[27290.0,57.0,908.0,0.0,0.0,29.0,28284.0],"insulators":[null,null,null,5692035.0,259910.0,10494.0,4943.0,885.0,5968267.0]},{"year":2023,"kv":66,"route":[68517.0,1401.0,0.0,69918.0],"circuit":[82057.0,1401.0,0.0,83458.0],"conductor":[244374.0,4203.0,0.0,248577.0],"supports":[195.0,30.0,19.0,0.0,0.0,0.0,244.0],"insulators":[null,null,null,12525.0,0.0,0.0,0.0,0.0,12525.0]},{"year":2023,"kv":180,"route":[28918.0,5173.45,96422.0,130513.45],"circuit":[28918.0,9494.45,192844.0,231256.45],"conductor":[57836.0,10346.9,192844.0,261026.9],"supports":[0.0,0.0,25.0,598.0,0.0,1.0,624.0],"insulators":[null,null,null,3843.0,0.0,0.0,0.0,0.0,3843.0]},{"year":2022,"kv":765,"route":[551849.0,0.0,0.0,551849.0],"circuit":[1023770.0,0.0,0.0,1023770.0],"conductor":[18427860.0,0.0,0.0,18427860.0],"supports":[1075.0,0.0,0.0,0.0,0.0,0.0,1075.0],"insulators":[null,null,null,840096.0,9936.0,0.0,0.0,0.0,850032.0]},{"year":2022,"kv":345,"route":[4492247.0,189128.4416667,0.0,4681375.4416667],"circuit":[9509196.0,486595.04999998,0.0,9995791.04999998],"conductor":[100798362.0,1825464.3,0.0,102623826.3],"supports":[12328.0,0.0,98.0,0.0,0.0,3.0,12429.0],"insulators":[null,null,null,3866406.0,197521.0,5479.0,942.0,118.0,4070466.0]},{"year":2022,"kv":154,"route":[8679660.0,2256647.20555571,2206.66666668,10938513.8722224],"circuit":[19800940.7546153,4032779.29999995,4413.33333334,23838133.3879485],"conductor":[86363126.0,13292164.0,13240.00000002,99668530.0],"supports":[27350.0,59.0,878.0,0.0,0.0,26.0,28313.0],"insulators":[null,null,null,5486511.0,260246.0,10634.0,5342.0,21.0,5762754.0]},{"year":2022,"kv":66,"route":[77120.0,1401.0,0.0,78521.0],"circuit":[99663.0,1401.0,0.0,101064.0],"conductor":[295992.0,4203.0,0.0,300195.0],"supports":[233.0,29.0,19.0,0.0,0.0,1.0,282.0],"insulators":[null,null,null,14410.0,0.0,0.0,0.0,0.0,14410.0]},{"year":2022,"kv":180,"route":[28747.0,5173.45,96422.0,130342.45],"circuit":[28747.0,9494.45,192844.0,231085.45],"conductor":[57494.0,10346.9,192844.0,260684.9],"supports":[0.0,0.0,24.0,596.0,0.0,1.0,621.0],"insulators":[null,null,null,3754.0,0.0,0.0,0.0,0.0,3754.0]},{"year":2021,"kv":765,"route":[551849.0,0.0,0.0,551849.0],"circuit":[1023770.0,0.0,0.0,1023770.0],"conductor":[18427860.0,0.0,0.0,18427860.0],"supports":[1075.0,0.0,0.0,0.0,0.0,0.0,1075.0],"insulators":[null,null,null,873662.0,9936.0,0.0,0.0,null,883598.0]},{"year":2021,"kv":345,"route":[4466336.0,182218.94166671,0.0,4648554.94166671],"circuit":[9426109.0,473029.04999997,0.0,9899138.04999997],"conductor":[100170348.0,1784933.3,0.0,101955281.3],"supports":[12267.0,0.0,86.0,0.0,0.0,16.0,12369.0],"insulators":[null,null,null,3816045.0,192487.0,5449.0,942.0,76.0,4014999.0]},{"year":2021,"kv":154,"route":[8663744.0,2194766.38888904,2206.66666668,10860717.0555557],"circuit":[19756193.7546153,3907631.99999994,4413.33333334,23668239.0879485],"conductor":[86322080.0,12896885.1,13240.00000002,99232205.1],"supports":[27393.0,58.0,806.0,0.0,0.0,46.0,28303.0],"insulators":[null,null,null,5471543.0,256083.0,9468.0,5419.0,21.0,5742534.0]},{"year":2021,"kv":66,"route":[77120.0,1401.0,0.0,78521.0],"circuit":[99663.0,1401.0,0.0,101064.0],"conductor":[295992.0,4203.0,0.0,300195.0],"supports":[233.0,29.0,19.0,0.0,0.0,1.0,282.0],"insulators":[null,null,null,14410.0,0.0,0.0,0.0,null,14410.0]},{"year":2021,"kv":180,"route":[28738.0,5173.45,96422.0,130333.45],"circuit":[28738.0,9494.45,192844.0,231076.45],"conductor":[57476.0,10346.9,192844.0,260666.9],"supports":[0.0,0.0,24.0,593.0,0.0,1.0,618.0],"insulators":[null,null,null,3754.0,0.0,0.0,0.0,0.0,3754.0]},{"year":2020,"kv":765,"route":[552372.0,0.0,0.0,552372.0],"circuit":[1024816.0,0.0,0.0,1024816.0],"conductor":[18446688.0,0.0,0.0,18446688.0],"supports":[1075.0,0.0,0.0,0.0,0.0,0.0,1075.0],"insulators":[null,null,null,870122.0,9936.0,0.0,0.0,0.0,880058.0]},{"year":2020,"kv":345,"route":[4444343.0,169191.19166671,0.0,4613534.19166671],"circuit":[9382445.0,430149.54999997,0.0,9812594.54999997],"conductor":[99624852.0,1620272.3,0.0,101245124.3],"supports":[12207.0,0.0,82.0,0.0,0.0,13.0,12302.0],"insulators":[null,null,null,3792034.0,186315.0,5341.0,189.0,76.0,3983955.0]},{"year":2020,"kv":154,"route":[8647384.0,2153890.12222235,2206.66666668,10803480.788889],"circuit":[19648954.7546153,3831312.63333328,4413.33333334,23484680.7212819],"conductor":[85759235.0,12663120.4,13240.00000002,98435595.4],"supports":[27379.0,58.0,783.0,0.0,0.0,40.0,28260.0],"insulators":[null,null,null,5429929.0,253816.0,9137.0,5536.0,12.0,5698430.0]},{"year":2020,"kv":66,"route":[83949.0,1401.0,0.0,85350.0],"circuit":[110013.0,1401.0,0.0,111414.0],"conductor":[327042.0,4203.0,0.0,331245.0],"supports":[254.0,34.0,19.0,11.0,0.0,1.0,319.0],"insulators":[null,null,null,17472.0,0.0,0.0,0.0,0.0,17472.0]},{"year":2020,"kv":180,"route":[28738.0,5173.45,96422.0,130333.45],"circuit":[28738.0,9494.45,192844.0,231076.45],"conductor":[57476.0,10346.9,192844.0,260666.9],"supports":[0.0,0.0,24.0,593.0,0.0,1.0,618.0],"insulators":[null,null,null,3738.0,0.0,0.0,0.0,0.0,3738.0]},{"year":2019,"kv":765,"route":[552372.0,0.0,0.0,552372.0],"circuit":[1024816.0,0.0,0.0,1024816.0],"conductor":[18446688.0,0.0,0.0,18446688.0],"supports":[1075.0,0.0,0.0,0.0,0.0,1.0,1076.0],"insulators":[null,null,null,873128.0,9936.0,0.0,0.0,0.0,883064.0]},{"year":2019,"kv":345,"route":[4450686.0,179744.4416667,0.0,4630430.4416667],"circuit":[9380389.0,420239.04999998,0.0,9800628.04999998],"conductor":[99614430.0,1539115.3,0.0,101153545.3],"supports":[12205.0,0.0,81.0,0.0,0.0,7.0,12293.0],"insulators":[null,null,null,3779752.0,184848.0,5341.0,189.0,76.0,3970206.0]},{"year":2019,"kv":154,"route":[8641998.0,2068826.43888897,6620.0,10717444.438889],"circuit":[19585596.7546153,3665772.83333329,13240.0,23264609.5879485],"conductor":[85196114.0,12098589.0,39720.0,97334423.0],"supports":[27399.0,57.0,750.0,0.0,0.0,27.0,28233.0],"insulators":[null,null,null,5385006.0,252563.0,8825.0,5512.0,12.0,5651918.0]},{"year":2019,"kv":66,"route":[91701.0,1401.0,0.0,93102.0],"circuit":[117583.0,1401.0,0.0,118984.0],"conductor":[351108.0,4203.0,0.0,355311.0],"supports":[276.0,48.0,25.0,12.0,0.0,0.0,361.0],"insulators":[null,null,null,18969.0,0.0,0.0,0.0,0.0,18969.0]},{"year":2019,"kv":180,"route":[28720.0,5173.45,96422.0,130315.45],"circuit":[28720.0,9494.45,192844.0,231058.45],"conductor":[57440.0,10346.9,192844.0,260630.9],"supports":[0.0,0.0,24.0,591.0,0.0,1.0,616.0],"insulators":[null,null,null,3730.0,0.0,0.0,0.0,0.0,3730.0]},{"year":2018,"kv":765,"route":[549699.0,0.0,0.0,549699.0],"circuit":[1019470.0,0.0,0.0,1019470.0],"conductor":[18036828.0,0.0,0.0,18036828.0],"supports":[1068.0,0.0,0.0,0.0,0.0,0.0,1068.0],"insulators":[null,null,null,858194.0,9936.0,0.0,0.0,0.0,868130.0]},{"year":2018,"kv":345,"route":[4426786.0,172896.0,0.0,4599682.0],"circuit":[9345178.0,399011.0,0.0,9744189.0],"conductor":[99113790.0,1432423.0,0.0,100546213.0],"supports":[12171.0,0.0,70.0,0.0,0.0,5.0,12246.0],"insulators":[null,null,null,3760223.0,184224.0,5206.0,153.0,0.0,3949806.0]},{"year":2018,"kv":154,"route":[8624173.0,1974938.0,6520.0,10605631.0],"circuit":[19538122.0,3480219.0,13040.0,23031381.0],"conductor":[85267130.0,11454628.0,39120.0,96760878.0],"supports":[27414.0,57.0,711.0,0.0,0.0,18.0,28200.0],"insulators":[null,null,null,5373654.0,248189.0,8743.0,5191.0,50.0,5635827.0]},{"year":2018,"kv":66,"route":[106605.0,1852.0,0.0,108457.0],"circuit":[127140.0,1852.0,0.0,128992.0],"conductor":[378141.0,5557.0,0.0,383698.0],"supports":[300.0,69.0,27.0,51.0,0.0,0.0,447.0],"insulators":[null,null,null,20578.0,0.0,0.0,0.0,0.0,20578.0]},{"year":2018,"kv":180,"route":[28720.0,5173.0,96422.0,130315.0],"circuit":[28720.0,9494.0,192844.0,231058.0],"conductor":[57440.0,10347.0,192844.0,260631.0],"supports":[0.0,0.0,24.0,591.0,0.0,1.0,616.0],"insulators":[null,null,null,3722.0,0.0,0.0,0.0,0.0,3722.0]},{"year":2017,"kv":765,"route":[549636.0,0.0,0.0,549636.0],"circuit":[1019344.0,0.0,0.0,1019344.0],"conductor":[18034560.0,0.0,0.0,18034560.0],"supports":[1068.0,0.0,0.0,0.0,0.0,0.0,1068.0],"insulators":[null,null,null,858194.0,9936.0,0.0,0.0,0.0,868130.0]},{"year":2017,"kv":345,"route":[4432409.0,175054.72500001,0.0,4607463.72500001],"circuit":[9354974.0,390949.44999999,0.0,9745923.44999999],"conductor":[99066798.0,1353149.7,0.0,100419947.7],"supports":[12173.0,0.0,69.0,0.0,0.0,12.0,12254.0],"insulators":[null,null,null,3719832.0,186074.0,5212.0,135.0,0.0,3911253.0]},{"year":2017,"kv":154,"route":[8557312.0,1941960.05555562,6620.0,10505892.0555556],"circuit":[19385943.7546153,3432278.66666664,13240.0,22831462.4212819],"conductor":[84970733.0,11307068.5,39720.0,96317521.5],"supports":[27295.0,55.0,677.0,0.0,0.0,21.0,28048.0],"insulators":[null,null,null,5328245.0,246921.0,8705.0,5152.0,12.0,5589035.0]},{"year":2017,"kv":66,"route":[106351.0,1401.0,0.0,107752.0],"circuit":[126886.0,1401.0,0.0,128287.0],"conductor":[377379.0,4203.0,0.0,381582.0],"supports":[300.0,69.0,27.0,51.0,0.0,0.0,447.0],"insulators":[null,null,null,20578.0,0.0,0.0,0.0,0.0,20578.0]},{"year":2017,"kv":180,"route":[28662.0,4321.0,96422.0,129405.0],"circuit":[28662.0,8642.0,192844.0,230148.0],"conductor":[58476.0,8642.0,192844.0,259962.0],"supports":[0.0,0.0,24.0,587.0,0.0,5.0,616.0],"insulators":[null,null,null,3684.0,0.0,0.0,0.0,0.0,3684.0]},{"year":2016,"kv":765,"route":[547825.0,0.0,0.0,547825.0],"circuit":[1015722.0,0.0,0.0,1015722.0],"conductor":[17005608.0,0.0,0.0,17005608.0],"supports":[1063.0,0.0,0.0,0.0,0.0,0.0,1063.0],"insulators":[null,null,null,909156.0,14940.0,0.0,0.0,0.0,924096.0]},{"year":2016,"kv":345,"route":[4415137.0,155126.0,0.0,4570263.0],"circuit":[9315007.0,358253.0,0.0,9673260.0],"conductor":[98645172.0,1267094.0,0.0,99912266.0],"supports":[12146.0,0.0,39.0,0.0,0.0,15.0,12200.0],"insulators":[null,null,null,3700953.0,182815.0,5400.0,149.0,44.0,3889361.0]},{"year":2016,"kv":154,"route":[8558875.0,1847870.0,6620.0,10413365.0],"circuit":[19343167.0,3231247.0,13240.0,22587654.0],"conductor":[84681648.0,10618129.0,39720.0,95339497.0],"supports":[27316.0,56.0,637.0,0.0,0.0,67.0,28076.0],"insulators":[null,null,null,5296332.0,248777.0,9267.0,5208.0,58.0,5559642.0]},{"year":2016,"kv":66,"route":[106392.0,1401.0,0.0,107793.0],"circuit":[126112.0,1401.0,0.0,127513.0],"conductor":[377859.0,4203.0,0.0,382062.0],"supports":[300.0,67.0,26.0,53.0,1.0,1.0,448.0],"insulators":[null,null,null,20608.0,0.0,0.0,0.0,0.0,20608.0]},{"year":2016,"kv":180,"route":[29519.0,4321.0,96422.0,130262.0],"circuit":[29519.0,8642.0,192844.0,231005.0],"conductor":[60766.0,8642.0,192844.0,262252.0],"supports":[0.0,0.0,26.0,602.0,0.0,0.0,629.0],"insulators":[null,null,null,3776.0,0.0,0.0,0.0,0.0,3776.0]},{"year":2015,"kv":765,"route":[546774.0,0.0,0.0,546774.0],"circuit":[1013620.0,0.0,0.0,1013620.0],"conductor":[16977516.0,0.0,0.0,16977516.0],"supports":[1063.0,0.0,0.0,0.0,0.0,0.0,1063.0],"insulators":[null,null,null,875446.0,14940.0,0.0,0.0,0.0,890386.0]},{"year":2015,"kv":345,"route":[4344042.0,143237.0,0.0,4487279.0],"circuit":[9068923.0,334473.0,0.0,9403396.0],"conductor":[96200178.0,1195580.0,0.0,97395758.0],"supports":[12091.0,0.0,30.0,0.0,0.0,1.0,12122.0],"insulators":[null,null,null,3566876.0,179349.0,5400.0,105.0,44.0,3751774.0]},{"year":2015,"kv":154,"route":[8546077.0,1820919.0,6620.0,10373616.0],"circuit":[19306635.0,3204178.0,13240.0,22524053.0],"conductor":[84541416.0,10514808.0,39720.0,95095944.0],"supports":[27438.0,53.0,555.0,0.0,0.0,0.0,28046.0],"insulators":[null,null,null,5260390.0,250852.0,8334.0,5179.0,58.0,5524813.0]},{"year":2015,"kv":66,"route":[123182.0,1401.0,0.0,124583.0],"circuit":[142902.0,1401.0,0.0,144303.0],"conductor":[428706.0,4203.0,0.0,432909.0],"supports":[355.0,67.0,30.0,71.0,1.0,0.0,524.0],"insulators":[null,null,null,23243.0,0.0,0.0,0.0,0.0,23243.0]},{"year":2015,"kv":180,"route":[29519.0,4321.0,96422.0,130262.0],"circuit":[29519.0,8642.0,192844.0,231005.0],"conductor":[60766.0,8642.0,192844.0,262252.0],"supports":[0.0,0.0,26.0,602.0,0.0,0.0,629.0],"insulators":[null,null,null,3776.0,0.0,0.0,0.0,0.0,3776.0]},{"year":2014,"kv":765,"route":[457265.0,0.0,0.0,457265.0],"circuit":[834602.0,0.0,0.0,834602.0],"conductor":[15022836.0,0.0,0.0,15022836.0],"supports":[902.0,0.0,0.0,0.0,0.0,0.0,902.0],"insulators":[null,null,null,647016.0,6084.0,0.0,0.0,0.0,653100.0]},{"year":2014,"kv":345,"route":[4302038.0,110060.0,0.0,4412098.0],"circuit":[8927188.0,301180.0,0.0,9228368.0],"conductor":[93451734.0,1045151.0,0.0,94496885.0],"supports":[11854.0,0.0,28.0,0.0,0.0,1.0,11883.0],"insulators":[null,null,null,3501897.0,178358.0,4464.0,63.0,0.0,3684782.0]},{"year":2014,"kv":154,"route":[8519933.0,1783861.0,6620.0,10310414.0],"circuit":[19214884.0,3128397.0,13240.0,22356521.0],"conductor":[83923554.0,10246196.0,39720.0,94209470.0],"supports":[27373.0,49.0,546.0,0.0,0.0,0.0,27968.0],"insulators":[null,null,null,5223530.0,252173.0,8046.0,5179.0,58.0,5488986.0]},{"year":2014,"kv":66,"route":[123182.0,1401.0,0.0,124583.0],"circuit":[142902.0,1401.0,0.0,144303.0],"conductor":[428706.0,4203.0,0.0,432909.0],"supports":[355.0,67.0,30.0,71.0,1.0,0.0,524.0],"insulators":[null,null,null,23242.0,0.0,0.0,0.0,0.0,23242.0]},{"year":2014,"kv":180,"route":[29519.0,4321.0,96422.0,130262.0],"circuit":[29519.0,8642.0,192844.0,231005.0],"conductor":[59038.0,8642.0,192844.0,260524.0],"supports":[0.0,0.0,26.0,603.0,0.0,0.0,629.0],"insulators":[null,null,null,5539.0,0.0,0.0,0.0,0.0,5539.0]},{"year":2013,"kv":765,"route":[457265.0,0.0,0.0,457265.0],"circuit":[834602.0,0.0,0.0,834602.0],"conductor":[15022836.0,0.0,0.0,15022836.0],"supports":[902.0,0.0,0.0,0.0,0.0,0.0,902.0],"insulators":[null,null,null,647016.0,6084.0,0.0,0.0,0.0,653100.0]},{"year":2013,"kv":345,"route":[4221503.0,96739.0,0.0,4318242.0],"circuit":[8722053.0,282931.0,0.0,9004984.0],"conductor":[90926982.0,949925.0,0.0,91876907.0],"supports":[11631.0,0.0,25.0,0.0,0.0,1.0,11657.0],"insulators":[null,null,null,3406723.0,180210.0,3967.0,63.0,0.0,3590963.0]},{"year":2013,"kv":154,"route":[8420847.0,1701070.0,6620.0,10128537.0],"circuit":[18985365.0,2977470.0,13240.0,21976075.0],"conductor":[82748061.0,9738785.0,39720.0,92526566.0],"supports":[27122.0,49.0,526.0,0.0,0.0,0.0,27697.0],"insulators":[null,null,null,5128259.0,253498.0,7950.0,5036.0,58.0,5394801.0]},{"year":2013,"kv":66,"route":[179960.0,1401.0,0.0,181361.0],"circuit":[200024.0,1401.0,0.0,201425.0],"conductor":[600072.0,4203.0,0.0,604275.0],"supports":[459.0,78.0,33.0,231.0,38.0,0.0,839.0],"insulators":[null,null,null,33596.0,0.0,0.0,0.0,0.0,33596.0]},{"year":2013,"kv":180,"route":[29552.0,4531.0,96422.0,130505.0],"circuit":[29552.0,9061.0,192844.0,231457.0],"conductor":[59104.0,9061.0,192844.0,261009.0],"supports":[0.0,0.0,26.0,603.0,0.0,0.0,629.0],"insulators":[null,null,null,5543.0,0.0,0.0,0.0,0.0,5543.0]},{"year":2012,"kv":765,"route":[457265.0,0.0,0.0,457265.0],"circuit":[834602.0,0.0,0.0,834602.0],"conductor":[15022836.0,0.0,0.0,15022836.0],"supports":[902.0,0.0,0.0,0.0,0.0,0.0,902.0],"insulators":[null,null,null,646668.0,6084.0,0.0,0.0,0.0,652752.0]},{"year":2012,"kv":345,"route":[4129849.0,94402.0,0.0,4224251.0],"circuit":[8492012.0,278256.0,0.0,8770268.0],"conductor":[88744824.0,921883.0,0.0,89666707.0],"supports":[11378.0,0.0,22.0,0.0,0.0,0.0,11400.0],"insulators":[null,null,null,3292664.0,179255.0,3967.0,63.0,0.0,3475949.0]},{"year":2012,"kv":154,"route":[8372512.0,1596907.0,6620.0,9976039.0],"circuit":[18748192.0,2816096.0,13240.0,21577528.0],"conductor":[81361362.0,9243038.0,39720.0,90644120.0],"supports":[27041.0,49.0,483.0,0.0,0.0,1.0,27574.0],"insulators":[null,null,null,5071684.0,236350.0,7866.0,4988.0,38.0,5320926.0]},{"year":2012,"kv":66,"route":[184363.0,1401.0,0.0,185764.0],"circuit":[206941.0,1401.0,0.0,208342.0],"conductor":[620823.0,4203.0,0.0,625026.0],"supports":[479.0,76.0,35.0,231.0,38.0,0.0,859.0],"insulators":[null,null,null,38835.0,0.0,0.0,0.0,0.0,38835.0]},{"year":2012,"kv":180,"route":[29467.0,4531.0,96422.0,130420.0],"circuit":[29467.0,9061.0,192844.0,231372.0],"conductor":[58934.0,9061.0,192844.0,260839.0],"supports":[0.0,0.0,26.0,591.0,0.0,0.0,617.0],"insulators":[null,null,null,5459.0,0.0,0.0,0.0,0.0,5459.0]},{"year":2011,"kv":765,"route":[457265.0,0.0,0.0,457265.0],"circuit":[834602.0,0.0,0.0,834602.0],"conductor":[15022836.0,0.0,0.0,15022836.0],"supports":[902.0,0.0,0.0,0.0,0.0,0.0,902.0],"insulators":[null,null,null,646668.0,6084.0,0.0,0.0,0.0,652752.0]},{"year":2011,"kv":345,"route":[4076848.0,88175.0,0.0,4165023.0],"circuit":[8386626.0,265877.0,0.0,8652503.0],"conductor":[87944262.0,853923.0,0.0,88798185.0],"supports":[11231.0,0.0,15.0,0.0,0.0,0.0,11246.0],"insulators":[null,null,null,3266264.0,176954.0,0.0,0.0,0.0,3443218.0]},{"year":2011,"kv":154,"route":[8311326.0,1528586.0,0.0,9839912.0],"circuit":[18613937.0,2665640.0,0.0,21279577.0],"conductor":[80708709.0,8710338.0,0.0,89419047.0],"supports":[26965.0,44.0,390.0,0.0,0.0,1.0,27400.0],"insulators":[null,null,null,5047457.0,237773.0,4584.0,4715.0,38.0,5294567.0]},{"year":2011,"kv":66,"route":[215075.0,1399.0,0.0,216474.0],"circuit":[249370.0,1399.0,0.0,250769.0],"conductor":[748110.0,4197.0,0.0,752307.0],"supports":[604.0,76.0,35.0,232.0,39.0,0.0,986.0],"insulators":[null,null,null,40593.0,0.0,0.0,0.0,0.0,40593.0]},{"year":2011,"kv":180,"route":[29467.0,4531.0,96422.0,130420.0],"circuit":[29467.0,9061.0,192844.0,231372.0],"conductor":[58934.0,9061.0,192844.0,260839.0],"supports":[0.0,0.0,26.0,591.0,0.0,0.0,617.0],"insulators":[null,null,null,5431.0,0.0,0.0,0.0,0.0,5431.0]},{"year":2010,"kv":765,"route":[457265.0,0.0,0.0,457265.0],"circuit":[834602.0,0.0,0.0,834602.0],"conductor":[15022836.0,0.0,0.0,15022836.0],"supports":[902.0,0.0,0.0,0.0,0.0,0.0,902.0],"insulators":[null,null,null,646668.0,6084.0,0.0,0.0,0.0,652752.0]},{"year":2010,"kv":345,"route":[4056289.0,82439.0,0.0,4138728.0],"circuit":[8325858.0,254406.0,0.0,8580264.0],"conductor":[87262608.0,817110.0,0.0,88079718.0],"supports":[11176.0,0.0,13.0,0.0,0.0,0.0,11189.0],"insulators":[null,null,null,3207953.0,175166.0,0.0,0.0,0.0,3383119.0]},{"year":2010,"kv":154,"route":[8203835.0,1455417.0,0.0,9659252.0],"circuit":[18249349.0,2527716.0,0.0,20777065.0],"conductor":[78879414.0,8275929.0,0.0,87155343.0],"supports":[26703.0,42.0,363.0,0.0,0.0,1.0,27109.0],"insulators":[null,null,null,4959662.0,237922.0,3909.0,2687.0,38.0,5204218.0]},{"year":2010,"kv":66,"route":[216951.0,1399.0,0.0,218350.0],"circuit":[251164.0,1399.0,0.0,252563.0],"conductor":[753492.0,4197.0,0.0,757689.0],"supports":[610.0,75.0,36.0,234.0,39.0,0.0,994.0],"insulators":[null,null,null,40125.0,0.0,0.0,0.0,0.0,40125.0]},{"year":2010,"kv":180,"route":[29467.0,4531.0,96422.0,130420.0],"circuit":[29467.0,9061.0,192844.0,231372.0],"conductor":[58934.0,9061.0,192844.0,260839.0],"supports":[0.0,0.0,26.0,591.0,0.0,0.0,617.0],"insulators":[null,null,null,5431.0,0.0,0.0,0.0,0.0,5431.0]},{"year":2009,"kv":765,"route":[377337.0,0.0,0.0,377337.0],"circuit":[754674.0,0.0,0.0,754674.0],"conductor":[13584132.0,0.0,0.0,13584132.0],"supports":[748.0,0.0,0.0,0.0,0.0,null,748.0],"insulators":[null,null,null,572556.0,6084.0,0.0,0.0,0.0,578640.0]},{"year":2009,"kv":345,"route":[4042810.0,82489.0,0.0,4125299.0],"circuit":[8314108.0,237516.0,0.0,8551624.0],"conductor":[87118164.0,766440.0,0.0,87884604.0],"supports":[11144.0,0.0,13.0,0.0,0.0,null,11157.0],"insulators":[null,null,null,3078405.0,165461.0,0.0,0.0,0.0,3243866.0]},{"year":2009,"kv":154,"route":[8095174.0,1423514.0,0.0,9518688.0],"circuit":[18040438.0,2429008.0,0.0,20469446.0],"conductor":[77843529.0,7970352.0,0.0,85813881.0],"supports":[26383.0,40.0,321.0,0.0,0.0,null,26744.0],"insulators":[null,null,null,4832689.0,214192.0,4110.0,2312.0,38.0,5053341.0]},{"year":2009,"kv":66,"route":[216983.0,2577.0,0.0,219560.0],"circuit":[246955.0,2577.0,0.0,249532.0],"conductor":[740865.0,7731.0,0.0,748596.0],"supports":[610.0,76.0,36.0,237.0,39.0,null,998.0],"insulators":[null,null,null,52606.0,0.0,0.0,0.0,0.0,52606.0]},{"year":2009,"kv":180,"route":[29467.0,4531.0,96422.0,130420.0],"circuit":[29467.0,9061.0,192844.0,231372.0],"conductor":[58934.0,9061.0,192844.0,260839.0],"supports":[0.0,0.0,26.0,591.0,0.0,null,617.0],"insulators":[null,null,null,5431.0,0.0,0.0,0.0,0.0,5431.0]},{"year":2008,"kv":765,"route":[377337.0,0.0,0.0,377337.0],"circuit":[754674.0,0.0,0.0,754674.0],"conductor":[13584132.0,0.0,0.0,13584132.0],"supports":[748.0,0.0,0.0,0.0,0.0,null,748.0],"insulators":[null,null,null,572556.0,6084.0,0.0,0.0,0.0,578640.0]},{"year":2008,"kv":345,"route":[3931924.0,82461.0,0.0,4014385.0],"circuit":[8089002.0,220698.0,0.0,8309700.0],"conductor":[85702542.0,715986.0,0.0,86418528.0],"supports":[10868.0,0.0,13.0,0.0,0.0,null,10881.0],"insulators":[null,null,null,3078405.0,165461.0,0.0,0.0,0.0,3243866.0]},{"year":2008,"kv":154,"route":[8062687.0,1392325.0,0.0,9455012.0],"circuit":[17933437.0,2364651.0,0.0,20298088.0],"conductor":[77411514.0,7628502.0,0.0,85040016.0],"supports":[26353.0,42.0,292.0,0.0,0.0,null,26687.0],"insulators":[null,null,null,4832689.0,214192.0,4110.0,2312.0,38.0,5053341.0]},{"year":2008,"kv":66,"route":[272844.0,2577.0,0.0,275421.0],"circuit":[332248.0,2577.0,0.0,334825.0],"conductor":[996744.0,7731.0,0.0,1004475.0],"supports":[744.0,79.0,37.0,448.0,41.0,null,1349.0],"insulators":[null,null,null,52606.0,0.0,0.0,0.0,0.0,52606.0]},{"year":2008,"kv":180,"route":[29467.0,4603.0,96500.0,130570.0],"circuit":[29467.0,9206.0,193000.0,231673.0],"conductor":[58934.0,9206.0,193000.0,261140.0],"supports":[0.0,0.0,26.0,591.0,0.0,null,617.0],"insulators":[null,null,null,5431.0,0.0,0.0,0.0,0.0,5431.0]},{"year":2007,"kv":765,"route":[377337.0,0.0,0.0,377337.0],"circuit":[754674.0,0.0,0.0,754674.0],"conductor":[13584132.0,0.0,0.0,13584132.0],"supports":[748.0,0.0,0.0,0.0,0.0,null,748.0],"insulators":[null,null,null,572556.0,6084.0,0.0,0.0,0.0,578640.0]},{"year":2007,"kv":345,"route":[3926808.0,82461.0,0.0,4009269.0],"circuit":[8063658.0,220698.0,0.0,8284356.0],"conductor":[85430250.0,715986.0,0.0,86146236.0],"supports":[10844.0,0.0,13.0,0.0,0.0,null,10857.0],"insulators":[null,null,null,3046624.0,165473.0,0.0,0.0,0.0,3212097.0]},{"year":2007,"kv":154,"route":[7967687.0,1328887.0,0.0,9296574.0],"circuit":[17655515.0,2261896.0,0.0,19917411.0],"conductor":[75938268.0,7276221.0,0.0,83214489.0],"supports":[26060.0,42.0,247.0,0.0,0.0,null,26349.0],"insulators":[null,null,null,4734654.0,208277.0,4284.0,1079.0,38.0,4948332.0]},{"year":2007,"kv":66,"route":[276498.0,2577.0,0.0,279075.0],"circuit":[335882.0,2577.0,0.0,338459.0],"conductor":[1007646.0,7731.0,0.0,1015377.0],"supports":[760.0,71.0,37.0,457.0,41.0,null,1366.0],"insulators":[null,null,null,53214.0,0.0,0.0,0.0,0.0,53214.0]},{"year":2007,"kv":180,"route":[29467.0,4603.0,96500.0,130570.0],"circuit":[29467.0,9206.0,193000.0,231673.0],"conductor":[58934.0,9206.0,193000.0,261140.0],"supports":[0.0,0.0,26.0,591.0,0.0,null,617.0],"insulators":[null,null,null,5431.0,0.0,0.0,0.0,0.0,5431.0]},{"year":2006,"kv":765,"route":[377337.0,0.0,0.0,377337.0],"circuit":[754674.0,0.0,0.0,754674.0],"conductor":[13584132.0,0.0,0.0,13584132.0],"supports":[748.0,0.0,0.0,0.0,0.0,null,748.0],"insulators":[572556.0,0.0,6084.0,null,null,null,null,0.0,578640.0]},{"year":2006,"kv":345,"route":[3926416.0,82280.0,0.0,4008696.0],"circuit":[8058739.0,220334.0,0.0,8279073.0],"conductor":[85392804.0,714894.0,0.0,86107698.0],"supports":[10836.0,null,11.0,0.0,0.0,null,10847.0],"insulators":[3039436.0,0.0,163696.0,null,null,null,null,0.0,3203132.0]},{"year":2006,"kv":154,"route":[7836691.0,1285279.0,0.0,9121970.0],"circuit":[17348518.0,2166221.0,0.0,19514739.0],"conductor":[74334267.0,6924604.0,0.0,81258871.0],"supports":[25684.0,37.0,229.0,0.0,0.0,null,25950.0],"insulators":[4634555.0,0.0,204419.0,null,null,null,null,4607.0,4843581.0]},{"year":2006,"kv":66,"route":[399752.0,2577.0,0.0,402329.0],"circuit":[493520.0,2577.0,0.0,496097.0],"conductor":[1480560.0,7731.0,0.0,1488291.0],"supports":[1049.0,138.0,61.0,799.0,45.0,null,2092.0],"insulators":[77515.0,0.0,0.0,null,null,null,null,0.0,77515.0]},{"year":2006,"kv":180,"route":[29467.0,4603.0,96500.0,130570.0],"circuit":[29467.0,9206.0,193000.0,231673.0],"conductor":[58934.0,9206.0,193000.0,261140.0],"supports":[0.0,0.0,26.0,91.0,0.0,null,117.0],"insulators":[5431.0,0.0,0.0,null,null,null,null,0.0,5431.0]},{"year":2005,"kv":765,"route":[330766.0,0.0,0.0,330766.0],"circuit":[661532.0,0.0,0.0,661532.0],"conductor":[11907576.0,0.0,0.0,11907576.0],"supports":[666.0,0.0,0.0,0.0,0.0,null,666.0],"insulators":[504582.0,0.0,4752.0,null,null,null,null,0.0,509334.0]},{"year":2005,"kv":345,"route":[3795651.0,82281.0,0.0,3877932.0],"circuit":[7769806.0,220334.0,0.0,7990140.0],"conductor":[82084968.0,714894.0,null,82799862.0],"supports":[10471.0,0.0,10.0,0.0,0.0,null,10481.0],"insulators":[2849291.0,0.0,137679.0,null,null,null,null,0.0,2986970.0]},{"year":2005,"kv":154,"route":[7748800.0,1233600.0,0.0,8982400.0],"circuit":[17110439.0,2080473.0,0.0,19190912.0],"conductor":[73212237.0,6603279.0,0.0,79815516.0],"supports":[25410.0,46.0,205.0,0.0,0.0,null,25661.0],"insulators":[4583362.0,407.0,152069.0,null,null,null,null,2802.0,4738640.0]},{"year":2005,"kv":66,"route":[469660.0,1727.0,0.0,471387.0],"circuit":[565644.0,1727.0,0.0,567371.0],"conductor":[1696932.0,5181.0,0.0,1702113.0],"supports":[1246.0,146.0,70.0,976.0,45.0,null,2483.0],"insulators":[81887.0,0.0,0.0,null,null,null,null,0.0,81887.0]},{"year":2005,"kv":180,"route":[29553.0,4603.0,96500.0,130656.0],"circuit":[29553.0,9206.0,193000.0,231759.0],"conductor":[59106.0,9206.0,193000.0,261312.0],"supports":[0.0,0.0,25.0,528.0,0.0,null,553.0],"insulators":[3487.0,0.0,8.0,null,null,null,null,0.0,3495.0]},{"year":2004,"kv":765,"route":[330604.0,0.0,0.0,330604.0],"circuit":[661208.0,0.0,0.0,661208.0],"conductor":[11901744.0,0.0,0.0,11901744.0],"supports":[666.0,0.0,0.0,0.0,0.0,null,666.0],"insulators":[502314.0,0.0,4752.0,null,null,null,null,0.0,507066.0]},{"year":2004,"kv":345,"route":[3974405.0,82281.0,0.0,4056686.0],"circuit":[7683104.0,220334.0,0.0,7903438.0],"conductor":[81159078.0,714894.0,0.0,81873972.0],"supports":[10364.0,0.0,1.0,0.0,0.0,null,10365.0],"insulators":[2756395.0,0.0,196729.0,null,null,null,null,9858.0,2962982.0]},{"year":2004,"kv":154,"route":[8738307.0,1179268.0,0.0,9917575.0],"circuit":[16755756.0,1967474.0,0.0,18723230.0],"conductor":[72784290.0,6207145.0,0.0,78991435.0],"supports":[25284.0,43.0,182.0,0.0,0.0,null,25509.0],"insulators":[4423050.0,180.0,240097.0,null,null,null,null,2857.0,4666184.0]},{"year":2004,"kv":66,"route":[769704.0,1710.0,0.0,771414.0],"circuit":[887171.0,1710.0,0.0,888881.0],"conductor":[2661213.0,1038.0,1364.0,2663615.0],"supports":[1953.0,150.0,99.0,1704.0,78.0,null,3984.0],"insulators":[116602.0,0.0,21852.0,null,null,null,null,15.0,138469.0]},{"year":2004,"kv":180,"route":[29553.0,4603.0,96500.0,130656.0],"circuit":[29553.0,9206.0,193000.0,231759.0],"conductor":[59106.0,9206.0,193000.0,261312.0],"supports":[0.0,0.0,25.0,528.0,0.0,null,553.0],"insulators":[3487.0,0.0,8.0,null,null,null,null,0.0,3495.0]},{"year":2003,"kv":765,"route":[330604.0,0.0,0.0,330604.0],"circuit":[661208.0,0.0,0.0,661208.0],"conductor":[11901744.0,0.0,0.0,11901744.0],"supports":[666.0,0.0,0.0,0.0,0.0,null,666.0],"insulators":[484962.0,216.0,4752.0,null,null,null,null,17136.0,507066.0]},{"year":2003,"kv":345,"route":[3760491.0,82281.0,0.0,3842772.0],"circuit":[7520430.0,220334.0,0.0,7740764.0],"conductor":[79219656.0,714894.0,0.0,79934550.0],"supports":[10206.0,0.0,1.0,0.0,0.0,null,10207.0],"insulators":[2679614.0,72.0,168751.0,null,null,null,null,9978.0,2858415.0]},{"year":2003,"kv":154,"route":[8573373.0,1094875.0,0.0,9668248.0],"circuit":[16741496.0,1853997.0,0.0,18595493.0],"conductor":[71522013.0,5856326.0,0.0,77378339.0],"supports":[25072.0,34.0,160.0,0.0,0.0,null,25266.0],"insulators":[4361361.0,74.0,239881.0,null,null,null,null,2245.0,4603561.0]},{"year":2003,"kv":66,"route":[849333.0,346.0,2470.0,852149.0],"circuit":[1028208.0,346.0,2470.0,1031024.0],"conductor":[3084624.0,1038.0,2470.0,3088132.0],"supports":[2229.0,149.0,94.0,1817.0,79.0,null,4368.0],"insulators":[132833.0,0.0,21729.0,null,null,null,null,15.0,154577.0]},{"year":2003,"kv":180,"route":[29553.0,4603.0,96500.0,130656.0],"circuit":[29553.0,9206.0,193000.0,231759.0],"conductor":[59106.0,9206.0,193000.0,261312.0],"supports":[0.0,0.0,25.0,528.0,0.0,null,553.0],"insulators":[3487.0,0.0,8.0,null,null,null,null,0.0,3495.0]},{"year":2002,"kv":765,"route":[330939.0,0.0,0.0,330939.0],"circuit":[661878.0,0.0,null,661878.0],"conductor":[11907048.0,0.0,0.0,11907048.0],"supports":[666.0,0.0,0.0,0.0,0.0,null,666.0],"insulators":[481062.0,216.0,4584.0,null,null,null,null,17136.0,502998.0]},{"year":2002,"kv":345,"route":[3667707.0,72425.0,0.0,3740132.0],"circuit":[7334862.0,161557.0,0.0,7496419.0],"conductor":[76938540.0,538563.0,0.0,77477103.0],"supports":[10008.0,0.0,1.0,0.0,0.0,null,10009.0],"insulators":[2565582.0,0.0,139193.0,null,null,null,null,28706.0,2733481.0]},{"year":2002,"kv":154,"route":[8368238.0,964400.0,null,9332638.0],"circuit":[16501235.0,1643111.0,0.0,18144346.0],"conductor":[71024245.0,5214774.0,null,76239019.0],"supports":[24638.0,33.0,171.0,0.0,0.0,null,24842.0],"insulators":[4270651.0,592.0,236605.0,null,null,null,null,1834.0,4509682.0]},{"year":2002,"kv":66,"route":[1177623.0,1285.0,2470.0,1181378.0],"circuit":[1398610.0,1285.0,2470.0,1402365.0],"conductor":[4195917.0,3855.0,2470.0,4202242.0],"supports":[2903.0,271.0,139.0,2931.0,100.0,null,6344.0],"insulators":[181593.0,60.0,30904.0,null,null,null,null,15.0,212572.0]},{"year":2002,"kv":180,"route":[29553.0,4500.0,96500.0,130553.0],"circuit":[29553.0,9000.0,193000.0,231553.0],"conductor":[59106.0,9000.0,193000.0,261106.0],"supports":[0.0,0.0,25.0,528.0,0.0,null,553.0],"insulators":[3487.0,0.0,8.0,null,null,null,null,0.0,3495.0]}];
+  <footer>Grid Flow Lab · 오프라인 시험계통 분석</footer>
+  <script type="module">// Natural Earth 1:50m countries, public domain. Longitude, latitude.
+const LAND=[[[126.634,37.782],[126.665,37.801],[126.667,37.828],[126.667,37.917],[126.754,37.979],[126.879,38.106],[126.94,38.176],[127.01,38.241],[127.09,38.284],[127.17,38.305],[127.294,38.313],[127.533,38.305],[127.579,38.313],[127.746,38.319],[127.785,38.308],[127.905,38.3],[128.039,38.309],[128.106,38.327],[128.169,38.359],[128.223,38.417],[128.279,38.524],[128.339,38.608],[128.375,38.623],[128.619,38.176],[128.852,37.887],[129.052,37.678],[129.335,37.275],[129.418,37.059],[129.426,36.926],[129.473,36.742],[129.433,36.637],[129.445,36.471],[129.427,36.385],[129.393,36.323],[129.391,36.202],[129.402,36.138],[129.404,36.052],[129.426,36.019],[129.458,36.006],[129.51,36.038],[129.573,36.051],[129.562,35.948],[129.485,35.687],[129.419,35.498],[129.329,35.333],[129.214,35.182],[129.077,35.123],[128.98,35.102],[128.796,35.094],[128.643,35.12],[128.511,35.101],[128.458,35.069],[128.419,35.016],[128.448,34.932],[128.444,34.87],[128.388,34.875],[128.276,34.911],[128.152,34.916],[128.095,34.934],[128.036,35.022],[127.977,35.019],[127.873,34.966],[127.715,34.955],[127.659,34.926],[127.639,34.89],[127.662,34.843],[127.742,34.783],[127.715,34.721],[127.632,34.69],[127.565,34.766],[127.524,34.84],[127.477,34.844],[127.404,34.823],[127.39,34.743],[127.423,34.688],[127.479,34.625],[127.401,34.553],[127.381,34.501],[127.325,34.463],[127.173,34.546],[127.195,34.605],[127.261,34.662],[127.269,34.72],[127.247,34.755],[127.031,34.607],[126.897,34.439],[126.826,34.451],[126.796,34.494],[126.755,34.512],[126.611,34.404],[126.584,34.318],[126.531,34.314],[126.508,34.351],[126.506,34.428],[126.482,34.494],[126.333,34.59],[126.264,34.673],[126.301,34.72],[126.426,34.695],[126.525,34.698],[126.505,34.738],[126.473,34.756],[126.539,34.779],[126.593,34.824],[126.548,34.837],[126.479,34.81],[126.421,34.823],[126.398,34.933],[126.327,35.045],[126.291,35.154],[126.361,35.217],[126.396,35.314],[126.46,35.456],[126.493,35.501],[126.582,35.534],[126.614,35.571],[126.565,35.59],[126.487,35.606],[126.488,35.647],[126.542,35.669],[126.602,35.714],[126.717,35.769],[126.753,35.872],[126.72,35.898],[126.647,35.922],[126.664,35.975],[126.693,36.014],[126.682,36.038],[126.597,36.105],[126.54,36.166],[126.557,36.236],[126.544,36.341],[126.552,36.43],[126.548,36.478],[126.507,36.586],[126.488,36.694],[126.433,36.678],[126.389,36.651],[126.231,36.689],[126.181,36.692],[126.161,36.772],[126.217,36.871],[126.352,36.958],[126.429,36.969],[126.487,37.007],[126.578,37.02],[126.687,36.96],[126.784,36.948],[126.839,36.846],[126.872,36.824],[126.879,36.862],[126.958,36.906],[126.977,36.939],[126.96,36.958],[126.869,36.976],[126.787,37.103],[126.776,37.158],[126.746,37.194],[126.791,37.295],[126.696,37.411],[126.65,37.447],[126.657,37.551],[126.608,37.617],[126.58,37.654],[126.563,37.717],[126.578,37.745],[126.621,37.755],[126.634,37.782]],[[128.741,34.799],[128.647,34.737],[128.52,34.82],[128.489,34.865],[128.586,34.932],[128.668,35.009],[128.722,35.014],[128.741,34.799]],[[128.066,34.806],[128.055,34.708],[127.984,34.703],[127.942,34.766],[127.897,34.735],[127.873,34.735],[127.838,34.813],[127.832,34.875],[127.915,34.921],[127.966,34.893],[128.038,34.879],[128.066,34.806]],[[126.234,34.371],[126.17,34.355],[126.134,34.39],[126.109,34.399],[126.123,34.444],[126.227,34.533],[126.247,34.563],[126.344,34.545],[126.38,34.498],[126.335,34.426],[126.234,34.371]],[[126.521,37.737],[126.516,37.605],[126.461,37.61],[126.423,37.624],[126.407,37.649],[126.369,37.772],[126.412,37.823],[126.494,37.783],[126.521,37.737]],[[126.753,34.344],[126.77,34.296],[126.689,34.305],[126.646,34.351],[126.652,34.39],[126.7,34.396],[126.753,34.344]],[[127.799,34.615],[127.788,34.584],[127.737,34.631],[127.787,34.682],[127.799,34.615]],[[126.418,36.493],[126.404,36.428],[126.338,36.471],[126.319,36.613],[126.387,36.571],[126.418,36.493]],[[126.172,34.731],[126.159,34.707],[126.115,34.714],[126.071,34.783],[126.052,34.838],[126.008,34.867],[126.078,34.915],[126.169,34.83],[126.172,34.731]],[[130.916,37.478],[130.871,37.449],[130.817,37.478],[130.81,37.51],[130.838,37.537],[130.904,37.554],[130.934,37.53],[130.916,37.478]],[[126.327,33.224],[126.282,33.202],[126.24,33.215],[126.229,33.225],[126.179,33.283],[126.166,33.312],[126.199,33.368],[126.338,33.46],[126.696,33.549],[126.76,33.553],[126.901,33.515],[126.931,33.444],[126.905,33.382],[126.873,33.341],[126.709,33.272],[126.582,33.238],[126.327,33.224]],[[128.375,38.623],[128.339,38.608],[128.279,38.524],[128.223,38.417],[128.169,38.359],[128.106,38.327],[128.039,38.309],[127.905,38.3],[127.785,38.308],[127.746,38.319],[127.579,38.313],[127.533,38.305],[127.294,38.313],[127.17,38.305],[127.09,38.284],[127.01,38.241],[126.94,38.176],[126.879,38.106],[126.754,37.979],[126.667,37.917],[126.667,37.828],[126.665,37.801],[126.634,37.782],[126.623,37.79],[126.573,37.797],[126.37,37.878],[126.203,37.829],[126.161,37.764],[126.117,37.743],[126.05,37.87],[125.942,37.874],[125.769,37.985],[125.695,37.963],[125.676,37.918],[125.582,37.815],[125.449,37.73],[125.407,37.719],[125.358,37.725],[125.365,37.748],[125.311,37.844],[125.102,37.882],[125.027,37.923],[124.989,37.931],[125.193,38.038],[125.247,38.057],[125.207,38.082],[125.163,38.094],[124.995,38.078],[124.907,38.113],[124.779,38.102],[124.691,38.129],[124.875,38.233],[124.883,38.295],[124.881,38.342],[124.974,38.48],[125.067,38.557],[125.31,38.665],[125.415,38.68],[125.492,38.676],[125.554,38.686],[125.489,38.728],[125.424,38.747],[125.299,38.743],[125.169,38.806],[125.157,38.872],[125.41,39.288],[125.413,39.326],[125.374,39.428],[125.361,39.527],[125.18,39.583],[125.1,39.59],[124.868,39.702],[124.775,39.758],[124.739,39.742],[124.732,39.652],[124.699,39.632],[124.638,39.615],[124.608,39.717],[124.557,39.791],[124.404,39.866],[124.349,39.907],[124.375,39.996],[124.362,40.004],[124.387,40.104],[124.481,40.182],[124.712,40.319],[124.772,40.384],[124.889,40.46],[124.942,40.458],[124.997,40.465],[125.013,40.498],[125.026,40.524],[125.073,40.547],[125.186,40.589],[125.314,40.645],[125.417,40.66],[125.543,40.743],[125.594,40.779],[125.645,40.779],[125.659,40.796],[125.688,40.839],[125.728,40.867],[125.784,40.872],[125.875,40.892],[125.989,40.905],[126.067,40.974],[126.093,41.024],[126.145,41.078],[126.254,41.138],[126.329,41.226],[126.412,41.321],[126.451,41.352],[126.49,41.358],[126.514,41.394],[126.54,41.496],[126.578,41.594],[126.601,41.641],[126.697,41.692],[126.722,41.717],[126.743,41.725],[126.788,41.718],[126.847,41.748],[126.904,41.781],[126.955,41.769],[127.007,41.742],[127.061,41.687],[127.085,41.644],[127.128,41.607],[127.137,41.555],[127.18,41.531],[127.271,41.52],[127.42,41.484],[127.517,41.482],[127.572,41.455],[127.688,41.44],[127.919,41.461],[128.013,41.449],[128.053,41.416],[128.111,41.389],[128.149,41.388],[128.2,41.433],[128.255,41.507],[128.291,41.563],[128.289,41.607],[128.258,41.655],[128.182,41.7],[128.132,41.769],[128.084,41.841],[128.056,41.864],[128.033,41.898],[128.029,41.952],[128.045,41.987],[128.16,42.012],[128.308,42.026],[128.427,42.011],[128.627,42.021],[128.749,42.041],[128.84,42.038],[128.923,42.038],[128.961,42.069],[129.077,42.142],[129.134,42.169],[129.196,42.218],[129.205,42.271],[129.218,42.313],[129.253,42.358],[129.314,42.414],[129.366,42.439],[129.424,42.436],[129.485,42.41],[129.524,42.385],[129.568,42.392],[129.604,42.436],[129.628,42.444],[129.698,42.448],[129.72,42.475],[129.746,42.604],[129.773,42.705],[129.779,42.777],[129.842,42.894],[129.861,42.965],[129.898,42.998],[129.941,42.996],[129.977,42.975],[130.022,42.963],[130.083,42.974],[130.125,42.956],[130.151,42.918],[130.24,42.892],[130.249,42.873],[130.247,42.745],[130.296,42.685],[130.361,42.631],[130.45,42.582],[130.498,42.571],[130.527,42.535],[130.554,42.475],[130.618,42.416],[130.652,42.373],[130.658,42.328],[130.687,42.303],[130.637,42.275],[130.569,42.292],[130.458,42.302],[130.315,42.214],[130.236,42.183],[130.18,42.097],[130.068,42.046],[130.007,41.991],[129.928,41.897],[129.876,41.806],[129.756,41.712],[129.686,41.595],[129.682,41.494],[129.759,41.392],[129.766,41.304],[129.712,41.124],[129.742,40.932],[129.709,40.857],[129.341,40.726],[129.245,40.661],[129.11,40.491],[128.945,40.428],[128.843,40.358],[128.701,40.318],[128.611,40.198],[128.511,40.13],[128.393,40.089],[128.304,40.036],[128.106,40.033],[127.967,39.996],[127.867,39.896],[127.568,39.782],[127.527,39.696],[127.547,39.563],[127.549,39.461],[127.523,39.377],[127.457,39.401],[127.422,39.374],[127.383,39.296],[127.395,39.208],[127.497,39.179],[127.581,39.143],[127.699,39.125],[127.786,39.084],[127.972,38.898],[128.123,38.816],[128.162,38.786],[128.249,38.745],[128.329,38.681],[128.375,38.623]],[[124.905,39.536],[124.849,39.508],[124.846,39.559],[124.89,39.602],[124.935,39.608],[124.905,39.536]],[[130.083,32.23],[130.004,32.194],[129.993,32.228],[129.96,32.244],[130.017,32.292],[130.015,32.314],[129.979,32.346],[130.021,32.469],[130.01,32.522],[130.168,32.541],[130.197,32.492],[130.2,32.341],[130.083,32.23]],[[129.279,34.123],[129.214,34.083],[129.186,34.145],[129.215,34.321],[129.337,34.285],[129.335,34.231],[129.279,34.123]],[[129.386,34.354],[129.365,34.306],[129.297,34.34],[129.267,34.37],[129.329,34.522],[129.322,34.579],[129.326,34.607],[129.451,34.687],[129.472,34.671],[129.48,34.649],[129.469,34.616],[129.475,34.54],[129.381,34.416],[129.386,34.354]],[[128.665,32.784],[128.704,32.757],[128.761,32.772],[128.806,32.776],[128.839,32.763],[128.879,32.693],[128.895,32.652],[128.821,32.646],[128.79,32.637],[128.75,32.586],[128.693,32.605],[128.657,32.628],[128.649,32.662],[128.665,32.784]],[[130.381,32.424],[130.293,32.419],[130.256,32.431],[130.242,32.463],[130.365,32.527],[130.461,32.516],[130.419,32.458],[130.381,32.424]],[[129.077,32.84],[129.052,32.829],[129.02,32.92],[128.997,32.952],[129.035,32.969],[129.11,33.133],[129.124,33.068],[129.153,33.003],[129.182,32.993],[129.154,32.946],[129.112,32.929],[129.077,32.84]],[[129.492,33.223],[129.421,33.176],[129.37,33.176],[129.417,33.231],[129.423,33.257],[129.462,33.331],[129.538,33.358],[129.57,33.361],[129.508,33.284],[129.492,33.223]],[[129.796,33.749],[129.727,33.707],[129.675,33.74],[129.7,33.829],[129.717,33.858],[129.776,33.829],[129.796,33.749]],[[131.175,33.603],[131.309,33.573],[131.366,33.571],[131.419,33.584],[131.499,33.624],[131.583,33.652],[131.643,33.638],[131.696,33.603],[131.724,33.554],[131.711,33.502],[131.616,33.392],[131.537,33.274],[131.717,33.252],[131.897,33.255],[131.855,33.182],[131.848,33.118],[131.903,33.088],[131.949,33.047],[131.937,33.01],[131.91,32.974],[132.009,32.919],[132.002,32.882],[131.977,32.844],[131.732,32.593],[131.66,32.466],[131.61,32.325],[131.565,32.223],[131.531,32.117],[131.506,32.002],[131.46,31.883],[131.475,31.778],[131.46,31.671],[131.337,31.405],[131.25,31.41],[131.14,31.442],[131.071,31.437],[131.035,31.378],[131.098,31.256],[130.902,31.112],[130.686,31.015],[130.684,31.059],[130.704,31.094],[130.736,31.122],[130.758,31.156],[130.79,31.269],[130.774,31.383],[130.709,31.526],[130.704,31.577],[130.749,31.598],[130.78,31.604],[130.796,31.624],[130.797,31.671],[130.776,31.706],[130.715,31.718],[130.655,31.718],[130.613,31.665],[130.556,31.563],[130.528,31.46],[130.54,31.403],[130.566,31.352],[130.645,31.267],[130.621,31.218],[130.589,31.179],[130.311,31.267],[130.251,31.273],[130.201,31.292],[130.147,31.408],[130.261,31.437],[130.294,31.451],[130.307,31.488],[130.322,31.601],[130.269,31.696],[130.224,31.73],[130.188,31.769],[130.211,31.849],[130.196,31.95],[130.194,32.091],[130.214,32.115],[130.319,32.144],[130.395,32.219],[130.462,32.305],[130.56,32.456],[130.641,32.619],[130.563,32.626],[130.498,32.657],[130.569,32.734],[130.547,32.832],[130.44,32.951],[130.382,33.093],[130.287,33.155],[130.238,33.178],[130.177,33.145],[130.127,33.105],[130.173,33.013],[130.168,32.932],[130.175,32.851],[130.222,32.847],[130.28,32.867],[130.326,32.853],[130.354,32.81],[130.361,32.756],[130.34,32.702],[130.298,32.675],[130.246,32.677],[130.193,32.706],[130.152,32.748],[130.054,32.771],[129.951,32.722],[129.853,32.622],[129.769,32.571],[129.808,32.645],[129.827,32.725],[129.786,32.782],[129.69,32.875],[129.668,32.929],[129.662,32.995],[129.679,33.06],[129.778,32.986],[129.828,32.893],[129.901,32.852],[129.992,32.852],[129.922,32.988],[129.897,33.022],[129.799,33.084],[129.665,33.187],[129.58,33.236],[129.61,33.344],[129.66,33.365],[129.702,33.36],[129.844,33.322],[129.858,33.375],[129.837,33.404],[129.826,33.437],[129.919,33.483],[130.072,33.522],[130.103,33.54],[130.131,33.578],[130.168,33.598],[130.275,33.598],[130.365,33.634],[130.439,33.734],[130.457,33.789],[130.484,33.835],[130.67,33.915],[130.716,33.928],[130.84,33.918],[130.953,33.872],[131.009,33.776],[131.058,33.673],[131.175,33.603]],[[141.229,41.373],[141.269,41.354],[141.455,41.405],[141.42,41.251],[141.4,41.096],[141.414,40.839],[141.43,40.723],[141.463,40.611],[141.542,40.531],[141.646,40.474],[141.797,40.291],[141.878,40.067],[141.935,39.958],[141.978,39.844],[141.991,39.792],[141.992,39.74],[141.979,39.668],[141.993,39.611],[141.977,39.429],[141.909,39.219],[141.901,39.111],[141.842,39.09],[141.807,39.04],[141.776,39.017],[141.742,39],[141.694,38.995],[141.659,38.975],[141.645,38.918],[141.622,38.865],[141.58,38.817],[141.546,38.763],[141.519,38.632],[141.509,38.498],[141.467,38.404],[141.368,38.38],[141.254,38.381],[141.108,38.338],[141.077,38.313],[140.962,38.149],[140.929,38.053],[140.928,37.95],[140.96,37.823],[141.003,37.698],[141.036,37.467],[141.002,37.115],[140.968,37.002],[140.895,36.926],[140.84,36.89],[140.792,36.847],[140.73,36.732],[140.627,36.503],[140.619,36.445],[140.619,36.386],[140.592,36.308],[140.574,36.231],[140.59,36.142],[140.622,36.059],[140.76,35.846],[140.813,35.783],[140.874,35.725],[140.639,35.661],[140.597,35.632],[140.457,35.51],[140.413,35.395],[140.417,35.267],[140.393,35.221],[140.355,35.181],[140.315,35.155],[140.159,35.096],[140.059,35.038],[139.96,34.947],[139.92,34.9],[139.844,34.915],[139.799,34.957],[139.843,35.01],[139.83,35.072],[139.851,35.232],[139.826,35.297],[139.906,35.345],[139.944,35.423],[140.027,35.485],[140.086,35.54],[140.097,35.585],[140.044,35.633],[139.988,35.668],[139.91,35.668],[139.835,35.658],[139.786,35.612],[139.77,35.55],[139.774,35.52],[139.768,35.495],[139.65,35.409],[139.666,35.319],[139.7,35.274],[139.744,35.252],[139.731,35.222],[139.675,35.149],[139.636,35.142],[139.564,35.243],[139.474,35.299],[139.363,35.298],[139.249,35.278],[139.163,35.211],[139.134,35.155],[139.116,35.097],[139.122,34.956],[139.086,34.839],[139.016,34.736],[138.983,34.698],[138.897,34.628],[138.838,34.619],[138.795,34.651],[138.761,34.699],[138.804,34.876],[138.803,34.975],[138.904,35.025],[138.821,35.096],[138.72,35.124],[138.577,35.086],[138.537,35.044],[138.51,34.987],[138.433,34.915],[138.349,34.848],[138.253,34.733],[138.189,34.596],[137.979,34.641],[137.864,34.651],[137.749,34.647],[137.543,34.664],[137.318,34.636],[137.062,34.583],[137.077,34.621],[137.288,34.704],[137.295,34.728],[137.275,34.773],[137.223,34.775],[137.097,34.759],[137.032,34.766],[137.006,34.814],[136.963,34.835],[136.935,34.815],[136.944,34.722],[136.913,34.709],[136.871,34.733],[136.885,34.806],[136.856,34.913],[136.853,34.979],[136.897,35.036],[136.852,35.06],[136.804,35.05],[136.744,35.023],[136.69,34.984],[136.577,34.79],[136.533,34.678],[136.616,34.589],[136.842,34.464],[136.88,34.434],[136.881,34.38],[136.854,34.324],[136.792,34.299],[136.544,34.258],[136.33,34.177],[136.268,34.095],[136.073,33.778],[135.916,33.562],[135.695,33.487],[135.453,33.553],[135.394,33.629],[135.347,33.722],[135.257,33.806],[135.175,33.898],[135.128,34.007],[135.135,34.183],[135.1,34.288],[135.132,34.317],[135.266,34.381],[135.309,34.417],[135.385,34.5],[135.412,34.547],[135.416,34.617],[135.355,34.654],[135.198,34.653],[135.042,34.631],[134.93,34.662],[134.785,34.747],[134.74,34.765],[134.584,34.771],[134.472,34.755],[134.363,34.724],[134.247,34.714],[134.208,34.698],[134.075,34.593],[133.968,34.527],[133.876,34.495],[133.678,34.486],[133.579,34.465],[133.474,34.43],[133.445,34.433],[133.336,34.385],[133.21,34.344],[133.142,34.302],[133.019,34.33],[132.775,34.255],[132.657,34.246],[132.534,34.287],[132.421,34.353],[132.313,34.325],[132.238,34.227],[132.202,34.032],[132.159,33.944],[132.146,33.839],[132.09,33.855],[131.763,34.045],[131.741,34.052],[131.476,34.019],[131.408,34.004],[131.323,33.965],[131.233,33.948],[131.15,33.976],[131.072,34.021],[130.996,34.007],[130.919,33.976],[130.889,34.262],[130.904,34.3],[130.952,34.35],[131.004,34.393],[131.132,34.407],[131.262,34.393],[131.354,34.413],[131.433,34.47],[131.515,34.55],[131.608,34.615],[131.734,34.667],[131.856,34.726],[131.963,34.809],[132.065,34.9],[132.158,34.967],[132.26,35.022],[132.414,35.156],[132.619,35.307],[132.698,35.418],[132.747,35.449],[132.923,35.511],[133.157,35.559],[133.267,35.557],[133.376,35.459],[133.435,35.472],[133.495,35.497],[133.615,35.511],[133.739,35.495],[133.86,35.495],[133.981,35.507],[134.214,35.539],[134.337,35.578],[134.456,35.628],[134.882,35.663],[135.174,35.747],[135.221,35.741],[135.265,35.722],[135.269,35.66],[135.232,35.592],[135.268,35.551],[135.327,35.526],[135.602,35.518],[135.68,35.503],[135.795,35.55],[135.903,35.607],[136.016,35.683],[136.095,35.768],[136.022,35.874],[136.006,35.991],[136.067,36.117],[136.156,36.223],[136.262,36.288],[136.359,36.362],[136.556,36.572],[136.698,36.742],[136.749,36.951],[136.719,37.198],[136.843,37.382],[136.962,37.414],[137.199,37.497],[137.323,37.522],[137.341,37.485],[137.338,37.437],[137.152,37.283],[137.046,37.22],[136.982,37.2],[136.924,37.172],[136.9,37.118],[136.994,37.027],[137.019,36.96],[137.013,36.895],[137.017,36.837],[137.124,36.774],[137.246,36.753],[137.298,36.754],[137.343,36.77],[137.483,36.925],[137.514,36.952],[137.913,37.065],[138.11,37.151],[138.218,37.173],[138.32,37.218],[138.548,37.392],[138.633,37.472],[138.709,37.561],[138.771,37.663],[138.819,37.775],[138.885,37.844],[139.247,38.009],[139.364,38.099],[139.401,38.143],[139.446,38.269],[139.477,38.4],[139.521,38.503],[139.58,38.599],[139.66,38.697],[139.749,38.788],[139.802,38.882],[139.879,39.105],[139.912,39.229],[139.939,39.273],[139.977,39.311],[140.011,39.358],[140.037,39.411],[140.048,39.464],[140.065,39.624],[140.055,39.749],[139.995,39.855],[139.945,39.885],[139.891,39.887],[139.81,39.878],[139.742,39.921],[139.755,39.959],[139.826,39.966],[139.874,39.986],[139.908,40.022],[139.972,40.137],[140.011,40.26],[140.014,40.315],[139.964,40.414],[139.924,40.534],[139.923,40.598],[139.967,40.673],[140.029,40.733],[140.085,40.747],[140.146,40.752],[140.201,40.775],[140.252,40.809],[140.281,40.846],[140.326,40.948],[140.344,41.006],[140.315,41.161],[140.344,41.203],[140.386,41.23],[140.441,41.21],[140.498,41.206],[140.564,41.212],[140.628,41.195],[140.64,41.156],[140.679,40.893],[140.702,40.858],[140.749,40.83],[140.801,40.834],[140.846,40.875],[140.876,40.93],[140.936,40.941],[141.119,40.882],[141.183,40.924],[141.225,40.988],[141.262,41.103],[141.244,41.206],[141.2,41.244],[141.155,41.237],[141.115,41.208],[141.07,41.193],[140.801,41.139],[140.802,41.254],[140.86,41.425],[140.892,41.48],[140.937,41.506],[141.05,41.476],[141.106,41.456],[141.229,41.373]]];
 
-// Regional equivalent network. All powers in MW, impedances on a 1000 MVA base.
-export const BASE = 1000;
-export const NODES = [
-  { name: '호남권', x: 300, y: 357, type: 'source' },
-  { name: '충청권', x: 348, y: 259, type: 'sink' },
-  { name: '수도권', x: 332, y: 133, type: 'sink' },
-  { name: '강원권', x: 447, y: 146, type: 'transit' },
-  { name: '영남권', x: 464, y: 329, type: 'sink' }
-];
-export const SINKS = [2, 1, 4];
-export const MIX_DEFAULTS = {circuits:6, overheadR:.0315, overheadX:.390, cableR:.04, cableX:.12};
-// Regional equivalents only. National route shares are a proxy, not line measurements.
-export function calibrateLines(lines, record, config=MIX_DEFAULTS) {
-  if(!record || record.kv!==345) throw Error('345 kV 전국 통계가 필요합니다.');
-  const total=record.route.slice(0,3).reduce((a,v)=>a+(v||0),0);
-  if(!(total>0 && config.circuits>=1 && config.overheadX>0 && config.cableX>0 &&
-       config.overheadR>=0 && config.cableR>=0)) throw Error('보정값을 확인하세요.');
-  const overhead=(record.route[0]||0)/total, cable=1-overhead;
-  const zBase=345**2/BASE;
-  return lines.map(l=>({...l,
-    r:+((overhead*config.overheadR+cable*config.cableR)*l.km/(zBase*config.circuits)).toFixed(9),
-    x:+((overhead*config.overheadX+cable*config.cableX)*l.km/(zBase*config.circuits)).toFixed(9)
-  }));
+// Offline incremental DC sensitivity model. Powers are MW, impedances are pu.
+const REGIONS = ['수도권', '충청', '영남'];
+function validateModel(m) {
+  if (!m || m.schema !== 1 || m.baseMva !== 100 || !Array.isArray(m.buses) ||
+      !Array.isArray(m.edges) || !Number.isFinite(m.sourceHeadroom) || m.sourceHeadroom <= 0 ||
+      !Array.isArray(m.destinations) || m.destinations.join() !== REGIONS.join()) throw Error('지원하지 않는 계통 파일입니다.');
+  for (const b of m.buses) if (!Array.isArray(b) || b.length < 5 ||
+      !b.slice(2,5).every(Number.isFinite)) throw Error('모선 좌표를 확인하세요.');
+  for (const e of m.edges) if (!Array.isArray(e) || e.length < 14 ||
+      !Number.isInteger(e[0]) || e[0]<0 || e[0]>=m.buses.length ||
+      !Number.isInteger(e[1]) || e[1]<0 || (e[2]===0 && e[1]>=m.buses.length) ||
+      ![0,1,2].includes(e[2]) || ![4,5,6,7,8,9,10,11,12,13].every(i=>Number.isFinite(e[i])) ||
+      e[7]<0 || e[8]<0) throw Error('선로 자료 형식을 확인하세요.');
+  return m;
 }
-export function defaultLines() {
-  return [
-    [0,1,2300,145,.0030,.080,30], [1,2,2200,165,.0035,.095,30],
-    [0,4,1600,190,.0040,.110,30], [4,1,1700,155,.0032,.085,30],
-    [4,3,1500,170,.0036,.100,30], [3,2,1800,155,.0030,.085,30],
-    [1,3,1300,130,.0028,.090,30], [0,2,850,280,.0055,.160,30]
-  ].map(([a,b,capacity,km,r,x,congestion], i) => ({ id:i+1,a,b,capacity,km,r,x,congestion }));
-}
-const sum = a => a.reduce((s,v) => s+v,0);
-function inverse(m) {
-  const n=m.length, a=m.map((row,i)=>[...row,...Array.from({length:n},(_,j)=>+(i===j))]);
-  for(let j=0;j<n;j++) {
-    let p=j;
-    for(let i=j+1;i<n;i++) if(Math.abs(a[i][j])>Math.abs(a[p][j])) p=i;
-    if(Math.abs(a[p][j])<1e-12) throw Error('계통이 분리되어 있습니다.');
-    [a[p],a[j]]=[a[j],a[p]];
-    const d=a[j][j]; for(let k=0;k<2*n;k++) a[j][k]/=d;
-    for(let i=0;i<n;i++) if(i!==j) {
-      const f=a[i][j]; for(let k=0;k<2*n;k++) a[i][k]-=f*a[j][k];
+
+function optimizeNetwork(m, s, overrides={}) {
+  validateModel(m);
+  const E=m.edges, base=m.baseMva, demands=s.demands.map(v=>Math.max(0,v));
+  const budget=Math.max(0,Math.min(s.surplus,m.sourceHeadroom));
+  // Congestion reserves a fraction of remaining headroom. Existing overloads
+  // may be relieved, but their absolute flow cannot increase.
+  const limits=E.map((e,i)=>{
+    const f=Math.abs(e[9]), c=Math.max(0,Math.min(100,overrides[i]??s.congestion))/100;
+    return f+Math.max(0,e[7]-f)*(1-c);
+  });
+  const factors=[s.price+(s.peak?s.premium:0),s.price,s.price];
+  const genUnit=s.cost+(s.tariffOn?s.tarGen:0);
+  const destUnit=[s.tarCap,s.tarOther,s.tarOther].map(v=>s.tariffOn?v:0);
+  const hours=Math.max(0,s.hours), scale=1000*hours;
+  let best={net:0,source:0,delivered:[0,0,0],totalDelivered:0,loss:0,lineLoss:0,trafoLoss:0,
+    value:0,generation:0,transit:0,tariff:0,fixed:0,shares:[1,0,0]};
+  function ray(w) {
+    if (w.some(v=>v < -1e-10)) return;
+    w=w.map(v=>Math.max(0,v));
+    const total=w.reduce((a,b)=>a+b,0); if (!total) return;
+    w=w.map(v=>v/total);
+    let hi=Math.min(...w.map((v,i)=>v>1e-12?demands[i]/v:Infinity));
+    if (!(hi>0) || !budget) return;
+    let A=0,B=0,fee=0;
+    for(let i=0;i<E.length;i++) {
+      const e=E[i], h=e[10]*w[0]+e[11]*w[1]+e[12]*w[2], f=e[9];
+      if(h>1e-12) hi=Math.min(hi,(limits[i]-f)/h);
+      if(h< -1e-12) hi=Math.min(hi,(-limits[i]-f)/h);
+      A+=2*e[5]*f*h/base; B+=e[5]*h*h/base;
+      if(e[2]===0) fee+=Math.abs(h)*e[8]/100*s.fee;
     }
-  }
-  return a.map(row=>row.slice(n));
-}
-export function makeNetwork(lines) {
-  const n=NODES.length, B=Array.from({length:n},()=>Array(n).fill(0));
-  for(const l of lines) {
-    if(!(l.x>0 && l.r>=0 && l.capacity>=0 && l.km>=0 && l.congestion>=0 && l.congestion<=100)) throw Error('선로 입력값을 확인하세요.');
-    const b=BASE/l.x;
-    B[l.a][l.a]+=b; B[l.b][l.b]+=b; B[l.a][l.b]-=b; B[l.b][l.a]-=b;
-  }
-  // Node 0 is the slack and angle reference.
-  const inv=inverse(B.slice(1).map(row=>row.slice(1)));
-  const limits=lines.map(l=>l.capacity*(1-l.congestion/100));
-  return function evaluate(delivered) {
-    const demand=Array(n).fill(0);
-    SINKS.forEach((node,i)=>demand[node]=delivered[i]);
-    let loss=lines.map(()=>0), flow=lines.map(()=>0), converged=false;
-    for(let iter=0;iter<40;iter++) {
-      const allocated=Array(n).fill(0);
-      lines.forEach((l,i)=>{ allocated[l.a]+=loss[i]/2; allocated[l.b]+=loss[i]/2; });
-      const p=demand.map((d,i)=>-d-allocated[i]);
-      const theta=[0,...inv.map(row=>sum(row.map((v,j)=>v*p[j+1])))];
-      flow=lines.map(l=>BASE*(theta[l.a]-theta[l.b])/l.x);
-      const next=flow.map((f,i)=>lines[i].r*f*f/BASE);
-      const err=Math.max(...next.map((v,i)=>Math.abs(v-loss[i])));
-      loss=next;
-      if(!Number.isFinite(err) || err>1e12) break;
-      if(err<1e-8) { converged=true; break; }
-    }
-    const totalLoss=sum(loss), totalDelivered=sum(delivered), source=totalDelivered+totalLoss;
-    const loading=flow.map((f,i)=>(Math.abs(f)+loss[i]/2)/(limits[i]||1e-30));
-    return { delivered:[...delivered], totalDelivered, source, totalLoss, flow, loss, limits, loading,
-      feasible:converged && loading.every(v=>v<=1+1e-9), converged };
-  };
-}
-export function economics(result, lines, s) {
-  const k=1000*s.hours; // MW × hours to kWh
-  const value=sum(result.delivered.map((v,i)=>v*(s.price+(i===0 && s.peak?s.premium:0))))*k;
-  const generation=result.source*s.cost*k;
-  const transit=sum(result.flow.map((v,i)=>Math.abs(v)*lines[i].km/100))*s.fee*k;
-  const tariff=s.tariffOn?(result.source*s.tarGen+result.delivered.reduce((a,v,i)=>a+v*(i===0?s.tarCap:s.tarOther),0))*k:0;
-  const fixed=result.source>1e-7?s.fixed:0;
-  return {value,generation,transit,tariff,fixed,net:value-generation-transit-tariff-fixed};
-}
-export function optimize(lines,s) {
-  const evaluate=makeNetwork(lines);
-  const zero=evaluate([0,0,0]);
-  let best={...zero,...economics(zero,lines,s),shares:[1,0,0]};
-  function tryRay(w) {
-    if(w.some(v=>v<0) || sum(w)<=0) return;
-    w=w.map(v=>v/sum(w));
-    let hi=Math.min(s.surplus,...w.map((v,i)=>v>1e-12?s.demands[i]/v:Infinity));
-    if(!(hi>1e-8)) return;
-    const at=t=>{
-      const r=evaluate(w.map(v=>v*t));
-      r.feasible=r.feasible && r.source<=s.surplus+1e-9;
-      return r;
-    };
-    if(!at(hi).feasible) {
-      let lo=0;
-      for(let i=0;i<32;i++) { const mid=(lo+hi)/2; if(at(mid).feasible) lo=mid; else hi=mid; }
+    if (!(hi>1e-9)) return;
+    const source=t=>(1+A)*t+B*t*t;
+    if(1+A<=0 || B< -1e-9) return;
+    if(source(hi)>budget) {
+      let lo=0,up=hi;
+      for(let i=0;i<45;i++){const mid=(lo+up)/2;if(source(mid)<=budget)lo=mid;else up=mid;}
       hi=lo;
     }
-    if(hi<1e-7) return;
-    function score(t) {
-      const r=at(t), e=economics(r,lines,s);
-      if(r.feasible && e.net>best.net+1e-5) best={...r,...e,shares:w};
-      return r.feasible?e.net:-Infinity;
-    }
-    score(hi);
-    // Search the one-dimensional scale along this allocation.
-    let lo=0, upper=hi;
-    const g=(Math.sqrt(5)-1)/2;
-    let a=upper-g*(upper-lo), b=lo+g*(upper-lo), fa=score(a), fb=score(b);
-    for(let i=0;i<22;i++) {
-      if(fa<fb) {lo=a; a=b; fa=fb; b=lo+g*(upper-lo); fb=score(b);}
-      else {upper=b; b=a; fb=fa; a=upper-g*(upper-lo); fa=score(a);}
+    const valueUnit=w.reduce((a,v,i)=>a+v*factors[i],0);
+    const tariffUnit=w.reduce((a,v,i)=>a+v*destUnit[i],0);
+    const linear=(valueUnit-tariffUnit-fee-(1+A)*genUnit)*scale;
+    const quadratic=B*genUnit*scale;
+    const candidates=[hi];
+    if(quadratic>0) candidates.push(Math.max(0,Math.min(hi,linear/(2*quadratic))));
+    for(const t of candidates) {
+      if(t<=1e-9) continue;
+      const src=source(t), value=t*valueUnit*scale, generation=src*s.cost*scale;
+      const transit=t*fee*scale, tariff=(src*(s.tariffOn?s.tarGen:0)+t*tariffUnit)*scale;
+      const fixed=s.fixed, net=value-generation-transit-tariff-fixed;
+      if(net>best.net+1e-5) best={net,source:src,delivered:w.map(v=>v*t),totalDelivered:t,
+        loss:src-t,lineLoss:0,trafoLoss:0,value,generation,transit,tariff,fixed,shares:[...w]};
     }
   }
-  // Search the demand allocation simplex, then refine around the best allocation.
   const n=12;
-  for(let i=0;i<=n;i++) for(let j=0;j<=n-i;j++) tryRay([i/n,j/n,(n-i-j)/n]);
+  for(let i=0;i<=n;i++) for(let j=0;j<=n-i;j++) ray([i/n,j/n,(n-i-j)/n]);
   for(const step of [.025,.008,.0025]) {
-    const center=[...best.shares];
+    const c=[...best.shares];
     for(let i=-2;i<=2;i++) for(let j=-2;j<=2;j++)
-      tryRay([center[0]+i*step,center[1]+j*step,center[2]-(i+j)*step]);
+      ray([c[0]+i*step,c[1]+j*step,c[2]-(i+j)*step]);
   }
-  return {...best, waste:Math.max(0,s.surplus-best.source), curtailed:s.surplus};
+  const flows=[],delta=[],loading=[];
+  for(let i=0;i<E.length;i++) {
+    const e=E[i], d=e[10]*best.delivered[0]+e[11]*best.delivered[1]+e[12]*best.delivered[2];
+    const f=e[9]+d, loss=e[5]*(f*f-e[9]*e[9])/base;
+    if(e[2]===0) best.lineLoss+=loss; else best.trafoLoss+=loss;
+    flows.push(f); delta.push(d); loading.push(e[7]>0?Math.abs(f)/e[7]:0);
+  }
+  return {...best,flows,delta,loading,limits,curtailed:s.surplus,
+    waste:Math.max(0,s.surplus-best.source),budget};
 }
 
+
 const $=id=>document.getElementById(id);
-let lines=defaultLines(), result, selected=null, running=true, timer;
-let mixLabel='';
-const freshOrigins=()=>defaultLines().map(()=>({capacity:'기본',km:'기본',r:'기본',x:'기본',congestion:'기본'}));
-let origins=freshOrigins();
-const fmt=(v,d=1)=>Number(v).toLocaleString('ko-KR',{maximumFractionDigits:d});
-const money=v=>{const a=Math.abs(v); return (v<0?'−':'')+(a>=1e8?fmt(a/1e8,2)+'억 원':a>=1e4?fmt(a/1e4,1)+'만 원':fmt(a,0)+'원');};
-function number(id,min,max) {
-  const raw=Number($(id).value);
-  return Math.min(max,Math.max(min,Number.isFinite(raw)?raw:min));
+const fmt=(n,d=1)=>Number.isFinite(n)?n.toLocaleString('ko-KR',{maximumFractionDigits:d}):'—';
+const mw=n=>fmt(n)+' MW';
+const money=n=>Math.abs(n)>=1e8?fmt(n/1e8,2)+' 억 원':fmt(n,0)+' 원';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const defaults={surplus:2500,congestion:20,d0:1800,d1:650,d2:700,hours:4,price:120.39,premium:30,cost:20,fee:.3,fixed:0,tarGen:1.92,tarCap:2.44,tarOther:1.42};
+let model=null,result=null,overrides={},selected=-1,enabled=true,page=0,filtered=[],frame=0,scheduled=0;
+let zoom=1,panX=0,panY=0,drag=null,view=null,baseCanvas=document.createElement('canvas'),particles=[];
+const canvas=$('map'),ctx=canvas.getContext('2d');
+const read=id=>{const v=Number($(id).value);return Number.isFinite(v)?Math.max(0,v):0;};
+function scenario(){return {surplus:read('surplus'),congestion:read('congestion'),
+  demands:[read('d0'),read('d1'),read('d2')],hours:read('hours'),price:read('price'),
+  premium:read('premium'),cost:read('cost'),fee:read('fee'),fixed:read('fixed'),
+  peak:$('peak').checked,tariffOn:$('tariffOn').checked,tarGen:read('tarGen'),
+  tarCap:read('tarCap'),tarOther:read('tarOther')};}
+function row(label,value,total=false){return '<div class="result-row'+(total?' total':'')+'"><span>'+esc(label)+'</span><b>'+esc(value)+'</b></div>';}
+function schedule(){if(!scheduled)scheduled=requestAnimationFrame(()=>{scheduled=0;calculate();});}
+function calculate(){
+  $('v-surplus').textContent=mw(read('surplus'));
+  $('v-congestion').textContent=fmt(read('congestion'),0)+'%';
+  $('tariff-fields').hidden=!$('tariffOn').checked;
+  if(!model)return;
+  const s=scenario();
+  try {result=optimizeNetwork(model,s,overrides);} catch(e){$('status').textContent=e.message;return;}
+  $('m-surplus').textContent=mw(result.curtailed);
+  $('m-delivered').textContent=mw(result.totalDelivered);
+  $('m-loss').textContent=mw(result.lineLoss);
+  $('m-waste').textContent=mw(result.waste);
+  $('m-net').textContent=money(result.net);
+  $('m-hours').textContent=fmt(s.hours)+'시간 기준';
+  $('dest-results').innerHTML='<h3>수요지 전달량</h3>'+REGIONS.map((r,i)=>
+    row(r,mw(result.delivered[i]))+'<div class="bar"><i style="width:'+Math.min(100,100*result.delivered[i]/Math.max(1,s.demands[i]))+'%"></i></div>').join('');
+  $('cost-results').innerHTML='<h3>가치와 비용</h3>'+row('공급 가치',money(result.value))+
+    row('추가 발전비',money(result.generation))+row('선로 이용비',money(result.transit))+
+    row('별도 이용요금',money(result.tariff))+row('고정비',money(result.fixed))+row('순편익',money(result.net),true);
+  $('balance').textContent='전력 수지 · 투입 '+mw(result.source)+' = 도달 '+mw(result.totalDelivered)+
+    ' + 추가 선로 손실 '+mw(result.lineLoss)+' + 추가 변압기 손실 '+mw(result.trafoLoss)+
+    '. 손실은 기준 대비 증감이며 음수는 기존 손실 감소를 뜻합니다. 잉여전력 중 투입하지 않은 양은 최종 미활용량입니다.';
+  particles=model.edges.map((e,i)=>i).filter(i=>model.edges[i][2]===0&&Math.abs(result.delta[i])>.1)
+    .sort((a,b)=>Math.abs(result.delta[b])-Math.abs(result.delta[a])).slice(0,350);
+  drawBase();updateDetailValues();renderTable();
 }
-function scenario() {
-  return {surplus:number('surplus',0,6000),hours:number('duration',.5,24),
-    peak:$('peak').checked,premium:number('premium',0,150),price:number('price',0,1000),
-    cost:number('cost',0,1000),fee:number('fee',0,100),fixed:number('fixed',0,1e9),
-    tariffOn:$('tar-on').checked,tarGen:number('tar-gen',0,100),tarCap:number('tar-cap',0,100),tarOther:number('tar-other',0,100),
-    demands:['d-cap','d-cen','d-yeo'].map(id=>number(id,0,10000))};
+function setModel(m){
+  model=validateModel(m);result=null;overrides={};selected=-1;page=0;
+  $('surplus').max=Math.max(6000,Math.ceil(model.sourceHeadroom/50)*50);
+  $('status').textContent=fmt(model.buses.length,0)+' 모선 · '+fmt(model.edges.filter(e=>e[2]===0).length,0)+' AC 선로';
+  $('empty').hidden=true;resetView();filterLines();showDetail();calculate();
 }
-// An intentionally simplified geographic outline, with schematic regional nodes.
-const coast='M 319 52 L 333 57 346 51 360 57 375 56 388 65 401 66 412 75 423 79 430 88 440 91 449 103 459 109 466 122 477 130 481 145 489 156 496 173 502 186 504 199 510 211 508 222 515 237 516 248 522 259 518 274 524 286 522 300 515 313 511 326 503 338 495 346 489 360 477 368 467 375 456 387 440 391 429 397 415 393 405 401 391 398 380 404 369 400 355 410 343 410 335 421 324 417 311 425 301 420 290 426 281 417 271 419 261 410 252 412 245 403 236 400 241 387 233 381 239 370 234 362 242 351 240 340 248 331 244 322 253 312 248 301 256 290 252 278 260 269 257 260 264 250 258 241 265 230 254 224 251 214 241 207 244 199 236 193 240 183 248 181 252 171 264 173 268 163 279 166 287 156 294 158 302 149 307 140 311 130 312 119 318 110 313 102 320 93 314 83 321 75 316 65 Z';
-function renderMap() {
-  const svg=$('map');
-  svg.innerHTML=`<defs>
-    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M32 0H0V32" fill="none" stroke="#29435b" stroke-width=".7" opacity=".48"/><circle cx="0" cy="0" r="1.2" fill="#38556c"/></pattern>
-    <linearGradient id="land" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#233b4c"/><stop offset="1" stop-color="#152b3b"/></linearGradient>
-    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="3"/></filter>
-    <clipPath id="landclip"><path d="${coast}"/></clipPath>
-  </defs>
-  <rect width="760" height="560" fill="#0b1b2c"/><rect width="760" height="560" fill="url(#grid)"/>
-  <g fill="#476782" opacity=".65" font-size="11" letter-spacing="2"><text x="95" y="270">서해</text><text x="577" y="260">동해</text><text x="490" y="480">남해</text></g>
-  <path d="${coast}" fill="url(#land)" stroke="#49677a" stroke-width="1.5"/>
-  <g clip-path="url(#landclip)" fill="none" stroke="#527084" stroke-width="1" opacity=".65" stroke-dasharray="4 4">
-    <path d="M250 169L315 190 355 180 402 190 470 171M258 237L306 226 344 248 391 232 430 247 517 228M242 302L290 289 323 310 370 298 416 310 519 287M326 310L347 349 343 420M406 245L414 291 406 333 425 390M371 80L376 125 399 147 401 190"/>
-  </g>
-  <g fill="#213949" stroke="#49677a" stroke-width="1.2"><path d="M288 482l10 -7 19 -3 15 3 5 6 -11 7 -20 4 -14 -3Z"/><path d="M237 416l7 -3 5 4 -6 5 -6 -2Z M257 432l5 -3 5 4 -7 3Z M274 438l5 -2 3 4 -5 2Z M452 408l7 -2 4 4 -7 3Z M542 194l4 -3 3 5 -4 3Z"/></g>
-  <text x="312" y="508" text-anchor="middle" fill="#7893a8" font-size="11">제주권</text>
-  <g transform="translate(698 44)" fill="#7391a8"><text x="0" y="0" text-anchor="middle" font-size="11">N</text><path d="M0 8L-5 26 0 22 5 26Z"/></g>
-  <g id="network-lines"></g><g id="network-nodes"></g>`;
-  const ns='http://www.w3.org/2000/svg';
-  const edges=$('network-lines');
-  for(let i=0;i<lines.length;i++) {
-    const l=lines[i], a=NODES[l.a], b=NODES[l.b], f=result.flow[i], active=Math.abs(f)>.01;
-    const from=f>=0?a:b, to=f>=0?b:a;
-    const d=`M ${from.x} ${from.y} L ${to.x} ${to.y}`;
-    const color=active?(result.loading[i]>.85?'#ffb96e':'#45dfdb'):'#527188';
-    const g=document.createElementNS(ns,'g');
-    g.setAttribute('class','grid-line');g.setAttribute('tabindex','0');g.setAttribute('role','button');
-    g.setAttribute('aria-label',`선로 ${l.id} ${a.name}에서 ${b.name}`);
-    g.innerHTML=`${active? `<path d="${d}" stroke="${color}" stroke-width="8" opacity=".23" filter="url(#glow)" fill="none"/>`:''}
-      <path class="line-main" d="${d}" stroke="${color}" stroke-width="${active?3.5:1.8}" opacity="${active?'.9':'.7'}" fill="none" ${active?'':'stroke-dasharray="5 5"'}/>
-      ${active?`<path class="flow-dash" d="${d}" stroke="#e6ffff" stroke-width="2.5" fill="none"/>`:''}
-      <path d="${d}" stroke="transparent" stroke-width="15" fill="none"/>`;
-    const choose=()=>{selected=i;showDetail();};
-    g.addEventListener('click',choose);g.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();choose();}});
-    edges.appendChild(g);
+function point(b){
+  return [view.cx+(b[4]-view.lon)*view.scale+panX,view.cy-(b[3]-view.lat)*view.scale*1.2+panY];
+}
+function resetView(){zoom=1;panX=0;panY=0;drawBase();}
+function drawBase(){
+  const rect=canvas.getBoundingClientRect(),w=rect.width,h=rect.height,dpr=Math.min(2,devicePixelRatio||1);
+  if(!w||!h)return;
+  canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
+  baseCanvas.width=canvas.width;baseCanvas.height=canvas.height;
+  const c=baseCanvas.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);
+  c.fillStyle='#c9e0e2';c.fillRect(0,0,w,h);
+  if(!model){c.fillStyle='#46625b';c.font='14px system-ui';c.fillText('계통 파일을 열면 지도에 선로가 표시됩니다.',20,35);return;}
+  const lats=model.buses.map(b=>b[3]),lons=model.buses.map(b=>b[4]);
+  const minLat=Math.min(...lats),maxLat=Math.max(...lats),minLon=Math.min(...lons),maxLon=Math.max(...lons);
+  const scale=Math.min((w-65)/Math.max(.01,maxLon-minLon),(h-65)/(1.2*Math.max(.01,maxLat-minLat)))*zoom;
+  view={cx:w/2,cy:h/2,lon:(minLon+maxLon)/2,lat:(minLat+maxLat)/2,scale};
+  c.fillStyle='#e9eee1';c.strokeStyle='#9db8a9';c.lineWidth=1;
+  for(const ring of LAND){
+    c.beginPath();
+    ring.forEach(([lon,lat],i)=>{const p=point([0,0,0,lat,lon]);if(i)c.lineTo(...p);else c.moveTo(...p);});
+    c.closePath();c.fill();c.stroke();
   }
-  const labels=[[-15,31],[13,24],[-15,-22],[15,-14],[14,26]];
-  NODES.forEach((n,i)=>{
-    const color=n.type==='source'?'#ffbe70':n.type==='sink'?'#45dfdb':'#8db6ff';
-    const [dx,dy]=labels[i], anchor=dx<0?'end':'start';
-    const g=document.createElementNS(ns,'g');
-    g.innerHTML=`<circle cx="${n.x}" cy="${n.y}" r="15" fill="${color}" opacity=".12"/>
-      <circle cx="${n.x}" cy="${n.y}" r="9" fill="#102736" stroke="${color}" stroke-width="2"/>
-      <circle cx="${n.x}" cy="${n.y}" r="4" fill="${color}"/>
-      <text x="${n.x+dx}" y="${n.y+dy}" text-anchor="${anchor}" font-size="15" font-weight="700" fill="#e5f2fa" stroke="#112331" stroke-width="4" paint-order="stroke">${n.name}</text>`;
-    $('network-nodes').appendChild(g);
+  c.strokeStyle='#bcd1cb';c.lineWidth=.7;c.font='10px system-ui';c.fillStyle='#607d73';
+  for(let lon=Math.floor(minLon)-2;lon<=Math.ceil(maxLon)+2;lon+=.5){
+    const x=point([0,0,0,view.lat,lon])[0];c.beginPath();c.moveTo(x,0);c.lineTo(x,h);c.stroke();
+    if(x>5&&x<w-35)c.fillText(lon+'°',x+3,13);
+  }
+  for(let lat=Math.floor(minLat)-2;lat<=Math.ceil(maxLat)+2;lat+=.5){
+    const y=point([0,0,0,lat,view.lon])[1];c.beginPath();c.moveTo(0,y);c.lineTo(w,y);c.stroke();
+    if(y>20&&y<h-15)c.fillText(lat+'°',4,y-3);
+  }
+  const color=u=>u>=1?'#e65351':u>=.7?'#d49227':'#319b8d';
+  for(let i=0;i<model.edges.length;i++){
+    const e=model.edges[i];if(e[2]!==0)continue;
+    const a=point(model.buses[e[0]]),b=point(model.buses[e[1]]);
+    c.strokeStyle=color(result?result.loading[i]:Math.abs(e[9])/Math.max(1,e[7]));
+    c.globalAlpha=.65;c.lineWidth=Math.max(.65,Math.min(2,zoom*.85));c.beginPath();c.moveTo(...a);c.lineTo(...b);c.stroke();
+  }
+  c.globalAlpha=1;
+  c.setLineDash([5,4]);c.strokeStyle='#586d80';c.lineWidth=2;
+  for(const e of model.dcLines||[]){const a=point(model.buses[e[0]]),b=point(model.buses[e[1]]);c.beginPath();c.moveTo(...a);c.lineTo(...b);c.stroke();}
+  c.setLineDash([]);
+  c.fillStyle='#245c52';
+  for(const b of model.buses){const [x,y]=point(b);c.beginPath();c.arc(x,y,Math.min(2,1.05*zoom),0,Math.PI*2);c.fill();}
+  if(selected>=0&&model.edges[selected]?.[2]===0){
+    const e=model.edges[selected],a=point(model.buses[e[0]]),b=point(model.buses[e[1]]);
+    c.strokeStyle='#172c43';c.lineWidth=3.5;c.beginPath();c.moveTo(...a);c.lineTo(...b);c.stroke();
+  }
+  c.font='bold 12px system-ui';c.fillStyle='#204c43';c.strokeStyle='#dcebe7';c.lineWidth=3;
+  for(const region of ['호남','수도권','충청','영남','강원','제주']){
+    const bs=model.buses.filter(b=>b[1]===region);if(!bs.length)continue;
+    const pos=point([0,0,0,bs.reduce((a,b)=>a+b[3],0)/bs.length,bs.reduce((a,b)=>a+b[4],0)/bs.length]);
+    c.strokeText(region,...pos);c.fillText(region,...pos);
+  }
+}
+function animate(time){
+  if(time-frame>32||!frame){
+    frame=time;
+    const w=canvas.clientWidth,h=canvas.clientHeight;
+    if(w&&h&&baseCanvas.width){
+      ctx.setTransform(canvas.width/w,0,0,canvas.height/h,0,0);
+      ctx.clearRect(0,0,w,h);ctx.drawImage(baseCanvas,0,0,w,h);
+      if(enabled&&model&&result&&view){
+        ctx.fillStyle='#fff';
+        for(const i of particles){
+          const e=model.edges[i],a=point(model.buses[e[0]]),b=point(model.buses[e[1]]);
+          const t=(time/1900+(i%19)/19)%1, u=result.delta[i]>=0?t:1-t;
+          ctx.beginPath();ctx.arc(a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u,2.1,0,Math.PI*2);ctx.fill();
+        }
+      }
+    }
+  }
+  requestAnimationFrame(animate);
+}
+function distance(x,y,a,b){
+  const dx=b[0]-a[0],dy=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(y-a[1])*dy)/(dx*dx+dy*dy||1)));
+  return Math.hypot(x-a[0]-t*dx,y-a[1]-t*dy);
+}
+function pick(x,y){
+  if(!model||!view)return;
+  let best=9,index=-1;
+  model.edges.forEach((e,i)=>{if(e[2]!==0)return;const d=distance(x,y,point(model.buses[e[0]]),point(model.buses[e[1]]));if(d<best){best=d;index=i;}});
+  if(index>=0)select(index);
+}
+canvas.addEventListener('pointerdown',e=>{drag={x:e.offsetX,y:e.offsetY,px:panX,py:panY,moved:false};canvas.setPointerCapture(e.pointerId);});
+canvas.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.offsetX-drag.x,dy=e.offsetY-drag.y;
+  if(Math.hypot(dx,dy)>4)drag.moved=true;
+  if(drag.moved){panX=drag.px+dx;panY=drag.py+dy;drawBase();}});
+canvas.addEventListener('pointerup',e=>{if(drag&&!drag.moved)pick(e.offsetX,e.offsetY);drag=null;});
+canvas.addEventListener('pointercancel',()=>drag=null);
+canvas.addEventListener('wheel',e=>{e.preventDefault();zoom=Math.max(.7,Math.min(12,zoom*(e.deltaY<0?1.2:1/1.2)));drawBase();},{passive:false});
+$('reset-map').onclick=resetView;
+$('animate').onclick=()=>{enabled=!enabled;$('animate').textContent=enabled?'흐름 정지':'흐름 재생';$('animate').setAttribute('aria-pressed',String(enabled));};
+function select(i){selected=i;showDetail();drawBase();renderTable();}
+function showDetail(){
+  if(!model||selected<0){$('detail').textContent='지도 또는 표에서 선로를 선택하세요. 흰 점은 추가 조류의 방향을 표시합니다.';return;}
+  const e=model.edges[selected],a=model.buses[e[0]],b=model.buses[e[1]];
+  const kind=['송전선','2권선 변압기','3권선 변압기 등가'][e[2]];
+  $('detail').innerHTML='<b>'+esc(e[3])+'</b> · '+esc(kind)+'<br>'+esc(a[0])+' → '+esc(b?.[0]??'가상 중성점')+
+    ' · '+fmt(e[4],0)+' kV · '+fmt(e[8])+' km<br>R '+fmt(e[5],7)+' pu · X '+fmt(e[6],7)+
+    ' pu · 정격 '+fmt(e[7])+' MVA<br><span id="detail-flow"></span>'+
+    '<label>이 선로 여유용량 제한 <output id="line-limit-value"></output><input id="line-limit" type="range" min="0" max="100" step="1" value="'+
+    (overrides[selected]??read('congestion'))+'"></label><button id="clear-line">전체 설정 따르기</button>';
+  $('line-limit').oninput=e=>{overrides[selected]=Number(e.target.value);$('line-limit-value').textContent=e.target.value+'%';schedule();};
+  $('clear-line').onclick=()=>{delete overrides[selected];showDetail();schedule();};
+  updateDetailValues();
+}
+function updateDetailValues(){
+  if(selected<0||!result||!$('detail-flow'))return;
+  $('detail-flow').textContent='기준 '+mw(model.edges[selected][9])+' · 변경 '+mw(result.flows[selected])+
+    ' · 추가 '+mw(result.delta[selected])+' · 정격 이용률 '+fmt(100*result.loading[selected])+'%';
+  if($('line-limit-value'))$('line-limit-value').textContent=(overrides[selected]??read('congestion'))+'%';
+  if($('line-limit'))$('line-limit').value=overrides[selected]??read('congestion');
+}
+function filterLines(){
+  if(!model){filtered=[];return;}
+  const q=$('search').value.trim().toLowerCase();
+  filtered=model.edges.map((e,i)=>i).filter(i=>{
+    const e=model.edges[i];return e[2]===0&&(!q||[e[3],model.buses[e[0]][0],model.buses[e[1]][0]].join(' ').toLowerCase().includes(q));
   });
-  svg.classList.toggle('paused',!running);
+  page=0;renderTable();
 }
-function showDetail() {
-  if(selected===null) {$('line-detail').textContent='선로를 선택하면 흐름과 손실을 확인할 수 있습니다.';return;}
-  const l=lines[selected], f=result.flow[selected], a=NODES[f>=0?l.a:l.b], b=NODES[f>=0?l.b:l.a];
-  $('line-detail').textContent=`선로 ${l.id} · ${a.name} → ${b.name} · ${fmt(Math.abs(f))} MW · 손실 ${fmt(result.loss[selected],2)} MW · 가용용량 이용률 ${fmt(result.loading[selected]*100)}%`;
-}
-function buildTable() {
-  $('lines').innerHTML=lines.map((l,i)=>`<tr><td>${NODES[l.a].name} – ${NODES[l.b].name}</td>
-    ${[['capacity',0,20000,1],['km',1,2000,1],['r',0,100,.000000001],['x',.000000001,100,.000000001],['congestion',0,100,1]].map(([key,min,max,step])=>
-      `<td><input class="${key==='r'||key==='x'?'ratio':''}" aria-label="선로 ${l.id} ${key}" type="number" min="${min}" max="${max}" step="${step}" data-line="${i}" data-key="${key}" value="${l[key]}"></td>`).join('')}
-    <td id="f-${i}"></td><td id="l-${i}"></td><td id="c-${i}"></td><td id="u-${i}"></td></tr>`).join('');
-  $('lines').querySelectorAll('input').forEach(el=>el.addEventListener('change',()=>{
-    const i=Number(el.dataset.line), k=el.dataset.key;
-    const v=Math.min(Number(el.max),Math.max(Number(el.min),Number(el.value)||0));
-    el.value=v;lines[i][k]=v;
-    origins[i][k]='입력';
-    if(k==='km') {if(origins[i].r==='보정') origins[i].r='이전 보정';if(origins[i].x==='보정') origins[i].x='이전 보정';}
-    if(['r','x','km'].includes(k)) setMixStatus('선로값 수정됨 · 필요하면 다시 보정하세요.');
-    calculate();
-  }));
-}
-function setMixStatus(label) {mixLabel=label;$('mix-status').textContent=label;}
-const stat=(year,kv)=>TRANSMISSION_STATS.find(r=>r.year===Number(year)&&r.kv===Number(kv));
-const detailLabels=[
-  ['route',['가공 선로길이','지중 선로길이','수중 선로길이','계'],'m'],
-  ['circuit',['가공 회선길이','지중 회선길이','수중 회선길이','계'],'c-m'],
-  ['conductor',['가공 전선길이','지중 전선길이','수중 전선길이','계'],'m'],
-  ['supports',['철탑','철주','철관주(강관주)','콘크리트주','목관주','기타','계'],'기'],
-  ['insulators',['현수애자(볼형)','현수애자(클레비스형)','현수애자(내무형)','볼소켓(일반형)','볼소켓(내무형)','폴리머(일반형)','폴리머(내무형)','기타','계'],'개']
-];
-function showStats() {
-  const year=Number($('stat-year').value), records=TRANSMISSION_STATS.filter(r=>r.year===year).sort((a,b)=>b.kv-a.kv);
-  $('stat-rows').innerHTML=records.map(r=>`<tr><td>${r.kv} kV</td>
-    ${[...r.route,...[r.circuit[3],r.conductor[3]]].map(v=>`<td>${v==null?'—':fmt(v/1000,3)}</td>`).join('')}
-    <td>${r.supports[6]==null?'—':fmt(r.supports[6],0)}</td><td>${r.insulators[8]==null?'—':fmt(r.insulators[8],0)}</td></tr>`).join('');
-  const old=$('stat-kv').value;
-  $('stat-kv').innerHTML=records.map(r=>`<option value="${r.kv}">${r.kv} kV</option>`).join('');
-  $('stat-kv').value=records.some(r=>String(r.kv)===old)?old:String(records[0].kv);
-  showStatDetail();
-}
-function showStatDetail() {
-  const r=stat($('stat-year').value,$('stat-kv').value);
-  if(!r) return;
-  $('stat-detail').innerHTML=`<table class="comparison"><thead><tr><th>항목</th><th>원자료 값</th></tr></thead><tbody>
-    ${detailLabels.flatMap(([key,labels,unit])=>labels.map((label,i)=>`<tr><td>${label}</td><td>${r[key][i]==null?'—':fmt(r[key][i],6)+' '+unit}</td></tr>`)).join('')}
-    </tbody></table>`;
-}
-function mixConfig() {
-  return {circuits:Math.round(number('mix-circuits',1,30)),overheadR:number('mix-or',0,1),
-    overheadX:number('mix-ox',.001,2),cableR:number('mix-cr',0,1),cableX:number('mix-cx',.001,2)};
-}
-function applyMix(year, config) {
-  const record=stat(year,345);
-  lines=calibrateLines(lines,record,config);
-  origins.forEach(o=>{o.r='보정';o.x='보정';});
-  setMixStatus(`${year}년 345 kV 비율 적용 · ${config.circuits}회선 · 가공 ${config.overheadR}/${config.overheadX}, 케이블 ${config.cableR}/${config.cableX} Ω/km`);
-}
-function initStats() {
-  const years=[...new Set(TRANSMISSION_STATS.map(r=>r.year))].sort((a,b)=>b-a);
-  $('stat-year').innerHTML=years.map(y=>`<option value="${y}">${y}</option>`).join('');
-  showStats();
-  $('stat-year').addEventListener('change',showStats);
-  $('stat-kv').addEventListener('change',showStatDetail);
-  $('apply-mix').addEventListener('click',()=>{
-    applyMix(Number($('stat-year').value),mixConfig());buildTable();calculate();
-  });
-  applyMix(years[0],MIX_DEFAULTS);
-}
-function calculate() {
-  const s=scenario();
-  $('o-surplus').textContent=fmt(s.surplus,0)+' MW';
-  $('o-congestion').textContent=$('congestion').value+'%';
-  $('o-duration').textContent=fmt(s.hours)+' 시간';
-  $('o-premium').textContent=fmt(s.premium,0)+' 원/kWh';
-  $('premium').disabled=!s.peak;
-  try {result=optimize(lines,s);} catch(e) {$('line-detail').textContent=e.message;return;}
-  const energy=m=>fmt(m*s.hours,1)+' MWh';
-  $('m-curtail').textContent=energy(result.curtailed);
-  $('m-delivered').textContent=energy(result.totalDelivered);
-  $('m-loss').textContent=energy(result.totalLoss);
-  $('m-waste').textContent=energy(result.waste);
-  $('m-profit').textContent=money(result.net);
-  $('decision').textContent=result.source>1e-6?'우회 공급 선택':'미우회 선택';
-  $('economics').innerHTML=[['수요지 가치',result.value],['공급 변동비',result.generation],
-    ['선로 운영비',result.transit],['망 사용료',result.tariff],['고정비',result.fixed]].map(([k,v])=>`<div class="econ-item"><span>${k}</span><b>${money(v)}</b></div>`).join('')+
-    `<div class="econ-item" style="grid-column:1/-1"><span>권역별 도달량</span><b>${SINKS.map((n,i)=>NODES[n].name+' '+energy(result.delivered[i])).join(' · ')}</b></div>`;
-  lines.forEach((l,i)=>{
-    $('f-'+i).textContent=fmt(Math.abs(result.flow[i]));
-    $('l-'+i).textContent=fmt(result.loss[i],2);
-    $('c-'+i).textContent=money(Math.abs(result.flow[i])*l.km/100*s.fee*1000*s.hours);
-    const u=result.loading[i]*100;
-    $('u-'+i).innerHTML=`<span class="load-bar"><i style="width:${Math.min(100,u)}%;background:${u>85?'#ffbe70':'#45dfdb'}"></i></span>${fmt(u)}%`;
-  });
-  renderMap();showDetail();
-  $('current-lines').innerHTML=lines.map((l,i)=>`<tr><td>${NODES[l.a].name} – ${NODES[l.b].name}</td>
-    ${['capacity','km','r','x','congestion'].map(k=>`<td>${l[k]} <small class="origin">${origins[i][k]}</small></td>`).join('')}</tr>`).join('');
-  $('current-mix').textContent='마지막 R·X 보정 · '+mixLabel+' · 길이 변경 후에는 다시 보정하세요.';
-  $('current-scenario').innerHTML=[
-    ['잉여전력',fmt(s.surplus)+' MW','시나리오 가정'],['계산 시간',fmt(s.hours)+' 시간','시나리오 가정'],
-    ['혼잡도',$('congestion').value+'% (전체 적용 슬라이더)','시나리오 가정'],
-    ['수요 한도',s.demands.map((d,i)=>NODES[SINKS[i]].name+' '+fmt(d)+' MW').join(' · '),'시나리오 가정'],
-    ['피크 / 가산', (s.peak?'적용':'미적용')+' · '+fmt(s.premium)+' 원/kWh','시나리오 가정'],
-    ['기준 가치',fmt(s.price,2)+' 원/kWh','KPX 2025 육지 SMP'],
-    ['공급비 / 운영비',fmt(s.cost,2)+' 원/kWh · '+fmt(s.fee,2)+' 원/kWh·100km','시나리오 가정'],
-    ['망 사용료',(s.tariffOn?'적용':'미적용')+' · '+s.tarGen+' / '+s.tarCap+' / '+s.tarOther+' 원/kWh','2025년 요금 사례'],
-    ['고정비',money(s.fixed),'시나리오 가정']
-  ].map(([name,value,source])=>`<tr><td>${name}</td><td>${value}</td><td>${source} · 현재 입력</td></tr>`).join('');
-  $('comparisons').innerHTML=SINKS.map((n,i)=>{
-    const single=optimize(lines,{...s,demands:s.demands.map((d,j)=>i===j?d:0)});
-    return `<tr><td>${NODES[n].name}</td><td>${fmt(single.totalDelivered*s.hours)}</td>
-      <td>${fmt(single.totalLoss*s.hours,2)}</td><td>${money(single.value)}</td>
-      <td>${money(single.generation+single.transit+single.tariff+single.fixed)}</td>
-      <td style="color:var(--green)">${money(single.net)}</td></tr>`;
+function renderTable(){
+  if(!model||!result)return;
+  const size=40,pages=Math.max(1,Math.ceil(filtered.length/size));page=Math.min(page,pages-1);
+  $('line-rows').innerHTML=filtered.slice(page*size,(page+1)*size).map(i=>{
+    const e=model.edges[i];return '<tr data-i="'+i+'" class="'+(i===selected?'selected':'')+'"><td>'+esc(e[3])+
+      '</td><td>'+fmt(e[4],0)+'</td><td>'+fmt(e[8])+'</td><td>'+fmt(e[5],7)+'</td><td>'+fmt(e[6],7)+
+      '</td><td>'+fmt(e[7])+'</td><td>'+fmt(e[9])+'</td><td>'+fmt(result.delta[i])+'</td><td>'+fmt(result.loading[i]*100)+'%</td></tr>';
   }).join('');
+  $('page').textContent=(page+1)+' / '+pages+' · '+fmt(filtered.length,0)+'개';
+  $('prev').disabled=page===0;$('next').disabled=page>=pages-1;
 }
-function schedule(){clearTimeout(timer);timer=setTimeout(calculate,100);}
-['surplus','duration','premium','peak','price','cost','fee','fixed','tar-on','tar-gen','tar-cap','tar-other','d-cap','d-cen','d-yeo'].forEach(id=>{
-  $(id).addEventListener('input',schedule);
-  if($(id).type==='number') $(id).addEventListener('change',()=>{$(id).value=number(id,Number($(id).min),Number($(id).max));schedule();});
-});
-$('congestion').addEventListener('input',()=>{
-  lines.forEach(l=>l.congestion=Number($('congestion').value));
-  origins.forEach(o=>o.congestion='입력');
-  $('lines').querySelectorAll('[data-key="congestion"]').forEach(el=>el.value=$('congestion').value);schedule();
-});
-$('animate').addEventListener('click',()=>{
-  running=!running;$('map').classList.toggle('paused',!running);
-  $('animate').textContent=running?'Ⅱ 흐름 정지':'▷ 흐름 재생';
-  $('animate').setAttribute('aria-pressed',String(running));
-});
-let original=false;
-$('original').addEventListener('click',()=>{
-  original=!original;
-  if(original && !$('gist-frame').src) $('gist-frame').src='https://yskimpsl.github.io/GIST-test-system/grid_map_reconstructed.html';
-  $('map-wrap').hidden=original;$('original-map').hidden=!original;
-  $('original').textContent=original?'모의 지도':'원본 지도';
-  $('original').setAttribute('aria-pressed',String(original));
-  $('animate').disabled=original;
-});
-$('reset').addEventListener('click',()=>{
-  const defaults={surplus:2500,congestion:30,duration:1,premium:30,price:112.73,cost:20,fee:.3,fixed:0,'tar-gen':1.92,'tar-cap':2.44,'tar-other':1.42,'d-cap':1800,'d-cen':650,'d-yeo':700};
-  Object.entries(defaults).forEach(([k,v])=>$(k).value=v);$('peak').checked=true;
-  $('tar-on').checked=true;
-  lines=defaultLines();origins=freshOrigins();selected=null;running=true;$('animate').textContent='Ⅱ 흐름 정지';
-  const mixFields={'mix-circuits':6,'mix-or':.0315,'mix-ox':.390,'mix-cr':.04,'mix-cx':.12};
-  Object.entries(mixFields).forEach(([k,v])=>$(k).value=v);
-  $('stat-year').value=Math.max(...TRANSMISSION_STATS.map(r=>r.year));showStats();
-  applyMix(Number($('stat-year').value),MIX_DEFAULTS);
-  if(original) $('original').click();
-  $('animate').setAttribute('aria-pressed','true');buildTable();calculate();
-});
-$('export').addEventListener('click',()=>{
-  const s=scenario();
-  const rows=[['Grid Flow Lab','모의 결과'],['시간(h)',s.hours],['출력제어(MWh)',result.curtailed*s.hours],
-    ['도달(MWh)',result.totalDelivered*s.hours],['손실(MWh)',result.totalLoss*s.hours],
-    ['폐기(MWh)',result.waste*s.hours],['순편익(원)',result.net],['수요지 가치(원)',result.value],
-    ['공급비(원)',result.generation],['운영비(원)',result.transit],['망 사용료(원)',result.tariff],['고정비(원)',result.fixed],[],
-    ['선로','용량 MW','길이 km','R pu','X pu','혼잡 %','흐름 MW','손실 MW','이용률 %'],
-    ...lines.map((l,i)=>[NODES[l.a].name+'–'+NODES[l.b].name,l.capacity,l.km,l.r,l.x,l.congestion,result.flow[i],result.loss[i],result.loading[i]*100])];
-  const csv='\ufeff'+rows.map(row=>row.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(',')).join('\r\n');
-  const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
-  const a=document.createElement('a');a.href=url;a.download='grid-flow-results.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
-});
-initStats();buildTable();calculate();
+$('line-rows').onclick=e=>{const tr=e.target.closest('tr[data-i]');if(tr)select(Number(tr.dataset.i));};
+$('search').oninput=filterLines;
+$('prev').onclick=()=>{page--;renderTable();};$('next').onclick=()=>{page++;renderTable();};
+for(const id of [...Object.keys(defaults),'peak','tariffOn'])$(id).addEventListener('input',schedule);
+$('reset-settings').onclick=()=>{
+  for(const [id,v] of Object.entries(defaults))$(id).value=v;
+  $('peak').checked=true;$('tariffOn').checked=false;overrides={};showDetail();schedule();
+};
+$('file').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  try{setModel(JSON.parse(await f.text()));}catch(err){$('status').textContent='파일 오류 · '+err.message;}
+  e.target.value='';
+};
+new ResizeObserver(()=>drawBase()).observe(canvas);
+if(globalThis.GRID_MODEL){try{setModel(globalThis.GRID_MODEL);}catch(e){$('status').textContent=e.message;}}
+else{calculate();drawBase();}
+requestAnimationFrame(animate);
 
 </script>
 </body>
