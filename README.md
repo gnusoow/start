@@ -83,6 +83,14 @@ AC 전압·무효전력, 안정도, 고장 시 제약, 발전기 기동·램프,
 | 계통 | 제공된 CSV. [GIST 시험계통 목록](https://psl.gist.ac.kr/prog/bbsArticle/BBSMSTR_000000012527/list.do), [GIST Korea 논문](https://arxiv.org/abs/2606.12791), [GIST 지도](https://psl.gist.ac.kr/psl/sub01_100933.do) |
 | 지도 배경 | [Natural Earth 1:50m 국가 경계](https://www.naturalearthdata.com/downloads/50m-cultural-vectors/50m-admin-0-countries/), 공공 도메인 |
 
+## 공개 자료에 따른 수요·병목 비교
+
+설명 페이지의 공개 자료 표는 2025년 판매·발전량, 데이터센터 접속 심사, 송전 제약 보도와 출력제어량을 구분합니다. [EPSIS 판매량](https://epsis.kpx.or.kr/epsisnew/selectEksaAscAsaChart.do?menuId=060405)과 [발전량](https://epsis.kpx.or.kr/epsisnew/selectEkgeGepGbaChart.do?menuId=060104)을 2025년 시도 단위로 합산했습니다. 수도권 판매량은 222.8 TWh로 전국의 40.6%이며 발전량과 판매량의 차이는 약 −87.8 TWh입니다. 차이는 실제 미공급량이나 실시간 송전량이 아닙니다.
+
+[CBRE 코리아](https://www.cbrekorea.com/press-releases/korea-data-center-investment)와 [상세 집계](https://www.ai-dc.co.kr/research/2026-korea-data-center-development-permit-power-census)의 2026년 3월 수도권 데이터센터 누적 자료에서 522건 중 279건이 1차 공급불가였고, 최종 공급가능은 10건입니다. 1.9%는 누적 신청 대비 해당 단계 도달 비율입니다. [송전 혼잡 보도](https://www.ebn.co.kr/externalArticle/hanwhatotal/view.html?idxno=1726788)의 2024년 5,751시간과 2025년 4,864시간의 단순평균은 5,307.5시간입니다. 보도된 5,256시간과 달라 원자료 확인이 필요합니다.
+
+[산업통상자원부 2025년 상반기 자료](https://www.motir.go.kr/attach/down/095a2dda9c864e1d90d751f7668a1117/61a63bb5d8d217cac1ed1ef6028dc0a9/9a9db098b587ee18b321c826f3707a49#page=4)의 전원별 추정 제어량을 더하면 호남 78,539 MWh, 영남 58,782 MWh, 충청 16,758 MWh, 영동 10,254 MWh, 수도권 44 MWh입니다. 수급 균형을 위한 제어도 포함되며 영동은 강원 전체와 다릅니다. 공개 연구 지표는 화면의 선로별 제약이나 시간별 미공급 수요를 대체하지 않습니다.
+
 ## 지도 흐름 표시
 
 지도 위 카드와 권역 표시는 호남권 입력 잉여전력, 투입량, 미활용량, 선택 권역 도달량을 갱신합니다. 빨간 선은 선택 권역 거래의 선로별 추가 조류 기여, 청록색은 나머지 권역 기여입니다. 회색은 선택한 표시 기준 미만이거나 해당 거래에 사용되지 않는 선로입니다. 기준 포함 총조류 모드에서는 청색으로 전체 조류를 함께 표시합니다. 점은 조류 방향을 보여줍니다.
