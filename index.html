@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1524">
+  <title>Grid Flow Lab | 전력 흐름 분석</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark" aria-hidden="true">ϟ</span><div><strong>Grid Flow Lab</strong><small>POWER SYSTEMS SIMULATOR</small></div></div>
+    <div class="top-actions"><span class="status"><i></i> 모의계통</span><button id="reset" class="ghost">↺ 초기화</button></div>
+  </header>
+  <main>
+    <section class="intro"><div><div class="eyebrow">ENERGY ANALYTICS <span>/</span> KOREA</div><h1>전력 흐름 최적화</h1><p>호남권 잉여전력의 지역 간 전달과 경제성을 비교합니다.</p></div><a class="reference" href="https://psl.gist.ac.kr/psl/sub01_100933.do" target="_blank" rel="noreferrer">GIST 원본 지도 ↗</a></section>
+    <section class="metrics" aria-label="계산 결과">
+      <article><span>출력제어 발생량</span><strong id="m-curtail">—</strong><small>우회 전 잉여전력</small></article>
+      <article><span>수요지 도달량</span><strong id="m-delivered">—</strong><small>손실 제외 공급량</small></article>
+      <article><span>선로 손실량</span><strong id="m-loss">—</strong><small>저항에 따른 추정 손실</small></article>
+      <article><span>최종 폐기량</span><strong id="m-waste">—</strong><small>활용하지 못한 잉여전력</small></article>
+      <article class="profit"><span>순편익 추정</span><strong id="m-profit">—</strong><small>미우회 대비 · 원</small></article>
+    </section>
+    <div class="workspace">
+      <section class="panel map-panel">
+        <div class="panel-head"><div><div class="eyebrow">NETWORK VIEW</div><h2>권역별 전력 흐름</h2></div><div class="map-actions"><button id="original" class="ghost" aria-pressed="false">원본 지도</button><button id="animate" class="ghost" aria-pressed="true">Ⅱ 흐름 정지</button></div></div>
+        <div class="map-wrap" id="map-wrap"><svg id="map" viewBox="0 0 760 560" role="img" aria-label="한국 권역별 모의 송전 흐름 지도"></svg><div class="map-badge"><i></i> SIMULATION</div></div>
+        <div id="original-map" hidden><iframe id="gist-frame" title="GIST 공개 전력망 지도" loading="lazy"></iframe><p class="footnote">GIST 공개 지도입니다. <a href="https://yskimpsl.github.io/GIST-test-system/grid_map_reconstructed.html" target="_blank" rel="noreferrer">새 창에서 열기 ↗</a></p></div>
+        <div class="legend"><span><i class="dot source"></i> 잉여전력 공급</span><span><i class="dot sink"></i> 수요 권역</span><span><i class="line-key"></i> 전력 흐름</span><span><i class="line-key idle"></i> 유휴 선로</span></div>
+        <div class="map-note" id="line-detail">선로를 선택하면 흐름과 손실을 확인할 수 있습니다.</div>
+      </section>
+      <aside class="panel controls">
+        <div class="panel-head"><div><div class="eyebrow">SCENARIO</div><h2>시나리오 설정</h2></div><span class="live-tag">자동 계산</span></div>
+        <div class="control"><label for="surplus">호남권 잉여전력 <output id="o-surplus"></output></label><input id="surplus" type="range" min="0" max="6000" step="50" value="2500"><div class="range-ends"><span>0 MW</span><span>6,000 MW</span></div></div>
+        <div class="control"><label for="congestion">전체 선로 혼잡도 <output id="o-congestion"></output></label><input id="congestion" type="range" min="0" max="95" step="1" value="30"><div class="range-ends"><span>0%</span><span>95%</span></div></div>
+        <div class="control"><label for="duration">계산 시간 <output id="o-duration"></output></label><input id="duration" type="range" min="0.5" max="24" step="0.5" value="1"></div>
+        <div class="divider"></div>
+        <div class="toggle-row"><div><b>수도권 피크 시간</b><small>피크 가치를 추가 반영</small></div><label class="switch"><input id="peak" type="checkbox" checked><span></span><em>피크 시간 적용</em></label></div>
+        <div class="control compact"><label for="premium">피크 가산 가치 <output id="o-premium"></output></label><input id="premium" type="range" min="0" max="150" step="5" value="30"></div>
+        <details><summary>가격 및 비용 설정</summary><div class="detail-body">
+          <label>기준 가치 (원/kWh)<input id="price" type="number" min="0" max="1000" step="0.01" value="112.73"></label>
+          <label>공급 변동비 (원/kWh)<input id="cost" type="number" min="0" max="1000" step="1" value="20"></label>
+          <label>선로 운영비 (원/kWh·100km)<input id="fee" type="number" min="0" max="100" step="0.01" value="0.3"></label>
+          <label>운영 고정비 (원/회)<input id="fixed" type="number" min="0" max="1000000000" step="10000" value="0"></label>
+          <label>발전측 망 사용료 (원/kWh)<input id="tar-gen" type="number" min="0" max="100" step="0.01" value="1.92"></label>
+          <label>수도권 망 사용료 (원/kWh)<input id="tar-cap" type="number" min="0" max="100" step="0.01" value="2.44"></label>
+          <label>비수도권 망 사용료 (원/kWh)<input id="tar-other" type="number" min="0" max="100" step="0.01" value="1.42"></label>
+          <label class="check-label"><input id="tar-on" type="checkbox" checked> 망 사용요금 반영</label>
+        </div></details>
+        <details open><summary>수요 권역 한도</summary><div class="detail-body demand-fields">
+          <label>수도권 (MW)<input id="d-cap" type="number" min="0" max="10000" value="1800" step="50"></label>
+          <label>충청권 (MW)<input id="d-cen" type="number" min="0" max="10000" value="650" step="50"></label>
+          <label>영남권 (MW)<input id="d-yeo" type="number" min="0" max="10000" value="700" step="50"></label>
+        </div></details>
+      </aside>
+    </div>
+    <section class="panel results"><div class="panel-head"><div><div class="eyebrow">ECONOMICS</div><h2>경제성 계산 내역</h2></div><span id="decision" class="live-tag"></span></div>
+      <div class="economics" id="economics"></div><p class="footnote">수요지 가치는 회피비용의 대용값입니다. 공급 변동비에는 선로 손실을 보충하는 발전량이 포함됩니다. 망 사용료는 계약별 적용 여부가 달라질 수 있으며 기본요금은 고정비에 입력할 수 있습니다.</p>
+      <h3 class="subhead">수요지별 단독 공급 비교</h3>
+      <p class="footnote">각 수요지만 활성화한 경우입니다. 전력은 선로 임피던스에 따라 여러 선로로 분산됩니다.</p>
+      <div class="table-scroll"><table class="comparison"><thead><tr><th>수요지</th><th>도달 MWh</th><th>손실 MWh</th><th>수요지 가치</th><th>총비용</th><th>순편익</th></tr></thead><tbody id="comparisons"></tbody></table></div>
+    </section>
+    <section class="panel results"><div class="panel-head"><div><div class="eyebrow">LINE PARAMETERS</div><h2>선로별 입력 및 결과</h2></div><button id="export" class="ghost">↓ 결과 CSV</button></div>
+      <p class="footnote">각 선로의 용량, 길이, 저항·리액턴스 및 혼잡도를 수정할 수 있습니다. 모든 선로 값은 권역 간 등가 선로의 예시값입니다.</p>
+      <div class="table-scroll"><table><thead><tr><th>권역 연결</th><th>용량 MW</th><th>길이 km</th><th>R (pu)</th><th>X (pu)</th><th>혼잡 %</th><th>흐름 MW</th><th>손실 MW</th><th>운영비</th><th>가용용량 이용률</th></tr></thead><tbody id="lines"></tbody></table></div>
+    </section>
+    <footer><b>모델 안내</b> · GIST 공개 지도에서 권역 구분을 참고한 독립적인 축약 모형입니다. 실측 선로 및 실시간 계통과 연결되지 않습니다. <a href="./README.md">계산식·출처 보기 ↗</a></footer>
+  </main>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
