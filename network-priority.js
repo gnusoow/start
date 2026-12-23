@@ -17,18 +17,10 @@ export function rankRegions(regions, stress, options={}) {
 }
 
 export function dispatchPriority(model,scenario,overrides,rank,mode,optimize) {
-  if(mode==='all'){
-    const result=optimize(model,scenario,overrides);
-    return {result,skipped:[],focusIndex:rank.find(r=>result.delivered[r.index]>1e-6)?.index??rank[0]?.index??0};
-  }
-  const candidates=mode==='auto'?rank.map(r=>r.index):[Number(mode)];
-  const skipped=[];
-  for(const i of candidates){
-    if(!Number.isInteger(i)||i<0||i>=scenario.demands.length)continue;
-    const result=optimize(model,{...scenario,demands:scenario.demands.map((v,j)=>i===j?v:0)},overrides);
-    if(result.totalDelivered>1e-6)return {result,focusIndex:i,skipped};
-    skipped.push(i);
-  }
-  const result=optimize(model,{...scenario,demands:scenario.demands.map(()=>0)},overrides);
-  return {result,focusIndex:candidates[0]??0,skipped};
+  // Always optimize all destinations together. Focus changes the display only.
+  const result=optimize(model,scenario,overrides);
+  const requested=Number(mode);
+  const focusIndex=mode!=='auto'&&Number.isInteger(requested)&&requested>=0&&requested<scenario.demands.length
+    ?requested:(rank.find(r=>result.delivered[r.index]>1e-6)?.index??rank[0]?.index??0);
+  return {result,focusIndex};
 }
