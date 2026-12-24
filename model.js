@@ -1,44 +1,11 @@
 import { maximize } from './solver.js';
+import { researchExample, lineFromSpec } from './reference-data.js';
 
 export const BASE_MVA=100;
 export const LIMITS={nodes:18,lines:36};
 export const clone=x=>JSON.parse(JSON.stringify(x));
-const node=(id,name,x,y,generation,cost,demand,value)=>({id,name,x,y,generation,cost,demand,value});
-const line=(id,from,to,capacity,reactance,resistance,capital,planned=false,enabled=true)=>
-  ({id,from,to,capacity,reactance,resistance,capital,planned,enabled});
-
 export function example(kind='bottleneck') {
-  const nodes=[
-    node('A','A 발전',115,275,1100,45,0,0),
-    node('B','B 발전',305,100,350,65,0,0),
-    node('C','C 중계',365,295,0,0,0,0),
-    node('D','D 수요',620,120,0,0,450,155),
-    node('E','E 수요',840,310,0,0,600,180),
-    node('F','F 수요',565,465,100,95,250,135)
-  ];
-  const lines=[
-    line('L1','A','C',550,.12,.012,0),
-    line('L2','A','B',350,.15,.015,0),
-    line('L3','B','D',300,.16,.012,0),
-    line('L4','C','D',220,.18,.018,0),
-    line('L5','C','F',250,.16,.016,0),
-    line('L6','F','E',180,.17,.017,0),
-    line('L7','D','E',280,.13,.013,0),
-    line('L8','C','E',400,.14,.014,180,true,false),
-    line('L9','B','F',220,.20,.018,105,true,false)
-  ];
-  if(kind==='islands') {
-    lines.find(l=>l.id==='L6').enabled=false;
-    lines.find(l=>l.id==='L7').enabled=false;
-    lines.find(l=>l.id==='L8').capital=110;
-  }
-  if(kind==='low-demand') {
-    nodes.find(n=>n.id==='E').demand=220;
-    nodes.find(n=>n.id==='D').demand=250;
-    nodes.find(n=>n.id==='F').demand=100;
-    lines.find(l=>l.id==='L8').capital=240;
-  }
-  return {version:1,nodes,lines,settings:{hours:1500,years:30,discount:5,maintenance:1.5}};
+  return researchExample(kind);
 }
 
 export function validateGrid(g) {
@@ -50,15 +17,27 @@ export function validateGrid(g) {
   for(const n of g.nodes) {
     if(!n || !validId(n.id)||ids.has(n.id)||typeof n.name!=='string'||!n.name.trim()||n.name.length>40 ||
       !range(n.x,25,975)||!range(n.y,25,535)||!range(n.generation,0,10000)||!range(n.demand,0,10000)||
-      !range(n.cost,0,5000)||!range(n.value,0,5000)) throw Error('모선의 이름이나 수치를 확인하세요.');
+      !range(n.cost,0,10000)||!range(n.value,0,10000)) throw Error('모선의 이름이나 수치를 확인하세요.');
     ids.add(n.id);
   }
   for(const l of g.lines) {
     if(!l || !validId(l.id)||lids.has(l.id)||!ids.has(l.from)||!ids.has(l.to)||l.from===l.to||
-      !range(l.capacity,1,10000)||!range(l.reactance,.01,2)||!range(l.resistance,0,1)||
+      !range(l.capacity,1,10000)||!range(l.reactance,.000001,2)||!range(l.resistance,0,1)||
       !range(l.capital,0,100000)||typeof l.planned!=='boolean'||typeof l.enabled!=='boolean')
       throw Error('선로의 연결이나 수치를 확인하세요.');
     lids.add(l.id);
+    if(l.spec && (!range(l.spec.lengthKm,1,1000)||!range(l.spec.voltageKV,1,1200)||
+      !range(l.spec.currentKA,.001,20)||!range(l.spec.powerFactor,.1,1)||
+      !range(l.spec.rOhmKm,0,10)||!range(l.spec.xOhmKm,.001,10)||!range(l.spec.costPerKm,0,1000)))
+      throw Error('선로의 물리 입력값을 확인하세요.');
+    if(l.spec){
+      const derived=lineFromSpec(l.spec);
+      for(const k of ['capacity','reactance','resistance','capital']){
+        const expected=k==='capital'&&!l.planned?0:derived[k];
+        if(Math.abs(l[k]-expected)>1e-7*Math.max(1,Math.abs(expected)))
+          throw Error('선로의 물리 입력과 계산값이 일치하지 않습니다. 직접 입력하려면 물리 입력 정보를 제거하세요.');
+      }
+    }
   }
   const s=g.settings;
   if(!s||!range(s.hours,0,8760)||!range(s.years,1,100)||!range(s.discount,0,50)||!range(s.maintenance,0,30))

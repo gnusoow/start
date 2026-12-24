@@ -11,7 +11,9 @@
   <header class="topbar">
     <div class="brand"><span class="brand-mark" aria-hidden="true">ϟ</span><div><strong>Virtual Grid Lab</strong><small>TRANSMISSION DESIGN</small></div></div>
     <div class="top-actions">
+      <a class="button" id="reference-link" href="./references.html">데이터 출처·추정</a>
       <button id="undo" type="button">되돌리기</button>
+      <button id="legacy" type="button" hidden>이전 설계 복원</button>
       <label class="button file-button">설계 열기<input id="import" type="file" accept=".json,application/json" hidden></label>
       <button id="export" type="button">설계 저장</button>
     </div>
@@ -33,7 +35,7 @@
         <div class="section-head">
           <div><div class="eyebrow">NETWORK CANVAS</div><h2>송전망 배치도</h2></div>
           <label class="preset">예시 계통
-            <select id="preset"><option value="bottleneck">병목 계통</option><option value="islands">분리 계통</option><option value="low-demand">낮은 수요</option></select>
+            <select id="preset"><option value="bottleneck">여름 피크</option><option value="renewable-surplus">낮 재생 과잉</option><option value="islands">핵심 선로 고장</option><option value="low-demand">저수요 야간</option></select>
           </label>
         </div>
         <div class="canvas-tools">
@@ -78,6 +80,7 @@
       <p>기준 용량은 100 MVA입니다. 직류 조류 근사로 연결과 리액턴스에 따른 흐름을 계산합니다. 손실은 6개 구간의 직선으로 근사해 양 끝 모선에 절반씩 배분합니다. 전압, 무효전력과 고장 시 안정도는 계산하지 않습니다.</p>
       <p>건설비는 신설 선로에만 적용하고 할인율과 수명으로 연간 환산합니다. 유지비는 건설비의 연간 비율입니다. 연간 시간은 같은 상태가 지속되는 시간을 뜻합니다. 순편익 변화의 기준은 현재 사용 중인 기존 선로만 있는 계통입니다.</p>
       <p>공급 가치는 미공급을 줄이는 편익을 나타내는 시나리오 입력값입니다. 실제 전력시장 가격이나 실측값을 뜻하지 않습니다. 선로 후보 평가는 하나씩 추가한 결과이며 전체 조합의 최적성을 보장하지 않습니다.</p>
+      <p>초기 수치의 출처와 추정 과정은 <a href="./references.html">데이터 출처·추정 페이지</a>에서 확인하세요.</p>
     </details>
   </main>
   <footer>Virtual Grid Lab · 가상 설계 및 연구용 근사 모델</footer>

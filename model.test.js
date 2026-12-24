@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {solveGrid,example,clone,validateGrid,capitalRecovery,candidateResults} from './model.js';
 import {maximize} from './solver.js';
+import {benchmarks,lineFromSpec,scenarios} from './reference-data.js';
 
 const near=(a,b,t=1e-5)=>assert.ok(Math.abs(a-b)<t, a+' != '+b);
 function twoBus(resistance=0){
@@ -34,9 +35,24 @@ test('candidate evaluation includes annualized capital and does not mutate desig
   assert.ok(rows[0].benefit>0);assert.deepEqual(g,original);near(capitalRecovery(0,20),.05);
 });
 test('examples conserve power and reject invalid imports',()=>{
-  for(const kind of ['bottleneck','islands','low-demand']){
+  for(const kind of Object.keys(scenarios)){
     const r=solveGrid(example(kind));near(r.balance,0,1e-4);
     for(const l of Object.values(r.lines))assert.ok(l.loading<=1.00001);
   }
   const invalid=example();invalid.nodes[0].id='__proto__';assert.throws(()=>validateGrid(invalid));
+});
+test('engineering values convert to the common power base',()=>{
+  const p={lengthKm:100,voltageKV:345,currentKA:1.2,powerFactor:.95,rOhmKm:.037,xOhmKm:.367,costPerKm:32};
+  const d=lineFromSpec(p);
+  near(d.reactance,.367*100/1190.25);near(d.resistance,.037*100/1190.25);
+  near(d.capital,3200);near(d.capacity,Math.round(Math.sqrt(3)*345*1.2*.95));
+  const g=example();g.lines[0].capacity++;assert.throws(()=>validateGrid(g));
+});
+test('research scenario demand and costs are reproducible',()=>{
+  const g=example(),d=Math.round(benchmarks.annualDemandTWh*1e6/8760*.02*1.5);
+  assert.equal(g.nodes.reduce((s,n)=>s+n.demand,0),d);
+  assert.equal(g.nodes.find(n=>n.id==='H').value,1673);
+  assert.equal(g.nodes.find(n=>n.id==='D').cost,180.01);
+  assert.equal(example('islands').lines.find(l=>l.id==='L5').enabled,false);
+  const rows=candidateResults(g);assert.equal(rows.length,3);
 });

@@ -1,13 +1,26 @@
 import {clone,example,validateGrid,solveGrid,candidateResults,LIMITS} from './model.js';
+import {lineFromSpec} from './reference-data.js';
 
 const $=id=>document.getElementById(id);
 const fmt=(n,d=1)=>Number.isFinite(n)?n.toLocaleString('ko-KR',{maximumFractionDigits:d}):'—';
 const mw=n=>fmt(n)+' MW';
 const krw=n=>Math.abs(n)>=1e8?fmt(n/1e8,2)+' 억 원':fmt(n,0)+' 원';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const storageKey='virtual-grid-lab-v1';
-let grid=example(),selected={kind:'line',id:'L8'},placing=false,drag=null,history=[],result=null,baseline=null;
+const storageKey='virtual-grid-lab-v2';
+let grid=example(),selected={kind:'line',id:'L11'},placing=false,drag=null,history=[],result=null,baseline=null;
 try {const saved=localStorage.getItem(storageKey);if(saved)grid=validateGrid(JSON.parse(saved));} catch {}
+if(grid.scenario&&Array.from($('preset').options).some(o=>o.value===grid.scenario))$('preset').value=grid.scenario;
+if(!grid.lines.some(l=>l.id===selected.id))selected={kind:'node',id:grid.nodes[0].id};
+try {
+  const legacy=localStorage.getItem('virtual-grid-lab-v1');
+  if(legacy){
+    validateGrid(JSON.parse(legacy));$('legacy').hidden=false;
+    $('legacy').onclick=()=>{if(confirm('이전 브라우저 설계를 복원할까요? 현재 설계는 되돌리기로 복구할 수 있습니다.'))change(g=>{
+      const old=validateGrid(JSON.parse(legacy));for(const k of Object.keys(g))delete g[k];Object.assign(g,old);
+      selected={kind:'node',id:g.nodes[0].id};
+    });};
+  }
+}catch{}
 const diagram=$('diagram');
 function remember(){history.push(clone(grid));if(history.length>40)history.shift();$('undo').disabled=!history.length;}
 function persist(){try{localStorage.setItem(storageKey,JSON.stringify(grid));}catch{}}
@@ -23,14 +36,17 @@ function nodeOptions(chosen){
 function renderEditor(){
   const host=$('editor');let n=selected.kind==='node'?grid.nodes.find(x=>x.id===selected.id):null;
   let l=selected.kind==='line'?grid.lines.find(x=>x.id===selected.id):null;
-  if(selected.kind==='newNode') n={name:'새 모선',generation:0,cost:45,demand:0,value:150,x:selected.x,y:selected.y};
-  if(selected.kind==='newLine') l={from:grid.nodes[0].id,to:grid.nodes[1]?.id??'',capacity:300,reactance:.15,resistance:.015,capital:100,enabled:false,planned:true};
+  if(selected.kind==='newNode') n={name:'새 모선',generation:0,cost:180.01,demand:0,value:1673,x:selected.x,y:selected.y};
+  if(selected.kind==='newLine') {
+    const spec={lengthKm:80,voltageKV:345,currentKA:1.2,powerFactor:.95,rOhmKm:.037,xOhmKm:.367,costPerKm:32};
+    l={from:grid.nodes[0].id,to:grid.nodes[1]?.id??'',...lineFromSpec(spec),spec,enabled:false,planned:true};
+  }
   if(n){
     const fresh=selected.kind==='newNode';
     host.innerHTML='<h3>'+(fresh?'새 모선':'모선 · '+esc(n.name))+'</h3><form id="edit-form"><div class="fields">'+
       field('모선 이름','name',n.name,{type:'text',full:true})+
-      field('발전 가능량 (MW)','generation',n.generation)+field('발전비 (원/kWh)','cost',n.cost,{max:5000})+
-      field('수요 (MW)','demand',n.demand)+field('공급 가치 (원/kWh)','value',n.value,{max:5000})+
+      field('발전 가능량 (MW)','generation',n.generation)+field('발전비 (원/kWh)','cost',n.cost,{max:10000})+
+      field('수요 (MW)','demand',n.demand)+field('공급 가치 (원/kWh)','value',n.value,{max:10000})+
       '</div><div class="form-actions"><button class="primary" type="submit">'+(fresh?'모선 추가':'모선 적용')+'</button>'+
       (fresh?'<button type="button" id="cancel-edit">취소</button>':'<button type="button" id="delete-item" class="danger">모선 삭제</button>')+'</div></form>';
     $('edit-form').onsubmit=e=>{
@@ -55,20 +71,43 @@ function renderEditor(){
       '<label class="field">끝 모선<select name="to">'+nodeOptions(l.to)+'</select></label>'+
       field('용량 (MW)','capacity',l.capacity,{min:1})+
       field('건설비 (억 원)','capital',l.capital,{max:100000})+
-      field('리액턴스 (pu)','reactance',l.reactance,{min:.01,max:2})+
+      field('리액턴스 (pu)','reactance',l.reactance,{min:.000001,max:2})+
       field('저항 (pu)','resistance',l.resistance,{max:1})+'</div>'+
+      '<label class="check"><input type="checkbox" name="manual" '+(!l.spec?'checked':'')+'> 계산값 직접 입력</label>'+
+      '<details class="settings" id="physical"><summary>전압·거리로 선로값 계산</summary><div class="fields">'+
+      field('거리 (km)','lengthKm',l.spec?.lengthKm??80,{min:1,max:1000})+
+      field('전압 (kV)','voltageKV',l.spec?.voltageKV??345,{min:1,max:1200})+
+      field('전류 한도 (kA)','currentKA',l.spec?.currentKA??1.2,{min:.001,max:20})+
+      field('역률','powerFactor',l.spec?.powerFactor??.95,{min:.1,max:1})+
+      field('저항 (Ω/km)','rOhmKm',l.spec?.rOhmKm??.037,{min:0,max:10})+
+      field('리액턴스 (Ω/km)','xOhmKm',l.spec?.xOhmKm??.367,{min:.001,max:10})+
+      field('건설 단가 (억 원/km)','costPerKm',l.spec?.costPerKm??32,{min:0,max:1000})+
+      '</div></details>'+
       '<label class="check"><input type="checkbox" name="enabled" '+(l.enabled?'checked':'')+'> '+(l.planned?'건설하여 사용':'선로 사용')+'</label>'+
       '<p class="form-note">'+(l.planned?'신설 선로의 건설비가 연간 비용에 반영됩니다.':'기존 선로의 건설비는 매몰비용으로 처리합니다.')+'</p>'+
       '<div class="form-actions"><button class="primary" type="submit">'+(fresh?'후보 추가':'선로 적용')+'</button>'+
       (fresh?'<button type="button" id="cancel-edit">취소</button>':'<button type="button" id="delete-item" class="danger">선로 삭제</button>')+'</div></form>';
-    $('edit-form').onsubmit=e=>{
+    const form=$('edit-form'), names=['lengthKm','voltageKV','currentKA','powerFactor','rOhmKm','xOhmKm','costPerKm'];
+    const readSpec=()=>Object.fromEntries(names.map(k=>[k,+form.elements[k].value]));
+    const sync=()=>{
+      const manual=form.elements.manual.checked;
+      for(const k of ['capacity','reactance','resistance','capital'])form.elements[k].readOnly=!manual;
+      for(const k of names)form.elements[k].disabled=manual;
+      if(!manual&&names.every(k=>form.elements[k].validity.valid)){
+        const v=lineFromSpec(readSpec());
+        for(const k of ['capacity','reactance','resistance','capital'])form.elements[k].value=k==='capital'&&!l.planned?0:v[k];
+      }
+    };
+    form.addEventListener('input',sync);sync();
+    form.onsubmit=e=>{
       e.preventDefault();const f=new FormData(e.currentTarget);
       if(f.get('from')===f.get('to')){showNote('서로 다른 모선을 선택하세요.');return;}
       change(g=>{
         const values={from:f.get('from'),to:f.get('to'),capacity:+f.get('capacity'),capital:+f.get('capital'),
           reactance:+f.get('reactance'),resistance:+f.get('resistance'),enabled:f.has('enabled')};
+        if(!f.has('manual'))values.spec=readSpec();
         if(fresh){const id=nextId('L',g.lines);g.lines.push({id,planned:true,...values});selected={kind:'line',id};}
-        else Object.assign(g.lines.find(x=>x.id===l.id),values);
+        else {const target=g.lines.find(x=>x.id===l.id);delete target.spec;Object.assign(target,values);}
       });
     };
     if(!fresh)$('delete-item').onclick=()=>{if(confirm('선로를 설계에서 삭제할까요?'))change(g=>{
@@ -144,6 +183,7 @@ function draw(){
 }
 function render(){
   try{
+    $('reference-link').href='./references.html'+(grid.scenario?'?scenario='+encodeURIComponent(grid.scenario):'');
     result=solveGrid(grid);
     const base=clone(grid);base.lines.forEach(l=>{if(l.planned)l.enabled=false;});baseline=solveGrid(base);
     $('metric-served').textContent=mw(result.delivered);$('metric-demand').textContent='전체 수요 '+mw(result.demand);
@@ -209,7 +249,7 @@ $('line-table').addEventListener('change',e=>{
 });
 $('undo').onclick=()=>{if(history.length){grid=history.pop();selected={kind:'node',id:grid.nodes[0].id};placing=false;persist();render();}};
 function loadExample(){const kind=$('preset').value;change(g=>{
-  const next=example(kind);Object.assign(g,next);selected={kind:'line',id:'L8'};
+  const next=example(kind);Object.assign(g,next);selected={kind:'line',id:'L11'};
 });}
 $('reset').onclick=()=>{if(confirm('현재 설계를 선택한 예시로 초기화할까요? 되돌리기로 복원할 수 있습니다.'))loadExample();};
 $('preset').onchange=loadExample;
