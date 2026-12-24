@@ -12,7 +12,7 @@ python prepare-grid.py "CSV폴더경로" grid-model.json
 node build-preview.mjs
 ```
 
-생성한 `preview.html`을 열거나 `python -m http.server 8080`을 실행하고 브라우저에서 `grid-model.json`을 선택하세요. 저장소의 미리보기에는 계통 자료가 들어 있지 않습니다. 원본 CSV와 생성 JSON은 공개 저장소에 올리지 않습니다. 파일은 브라우저에서 처리합니다. 로컬에서 만든 미리보기에는 계통 자료가 포함되므로 공유 전에 확인하세요.
+생성한 `preview.html`을 열거나 `python -m http.server 8080`을 실행하고 브라우저에서 `grid-model.json`을 선택하세요. 공개 웹사이트는 `network-data.js`를 미리 불러와 계통 파일 선택 없이 작동합니다. 이 파일에는 제공 시험계통에서 생성한 모선·선로 파라미터가 들어 있으므로 누구나 내려받을 수 있습니다. 원본 CSV는 공개 저장소에 올리지 않습니다.
 
 ## 제약과 배분
 
@@ -60,3 +60,7 @@ Fᵢ = F₀ᵢ + ΔFᵢ
 ```sh
 node --test
 ```
+
+## GitHub Pages
+
+`.github/workflows/pages.yml`은 `grid-flow-lab` 브랜치에 변경이 올라오면 시뮬레이터 정적 파일을 Pages로 배포합니다. 저장소 설정에서 Pages 배포 출처를 GitHub Actions로 한 번 설정해야 할 수 있습니다.
