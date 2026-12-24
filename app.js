@@ -1,340 +1,394 @@
-import {clone,example,validateGrid,solveGrid,candidateResults,LIMITS} from './model.js';
-import {lineFromSpec} from './reference-data.js';
+import {REGIONS,TYPES,FIELDS,PROCESSES,SCENARIOS,defaultState,scenarioState,makeRoute,technology,poster,capitalRate,criticalLines,lineSnapshot} from './gridflex-model.js';
+import {GRID} from './grid-data.js';
+import {GridMap} from './map-view.js';
 
 const $=id=>document.getElementById(id);
-const fmt=(n,d=1)=>Number.isFinite(n)?n.toLocaleString('ko-KR',{maximumFractionDigits:d}):'—';
-const mw=n=>fmt(n)+' MW';
-const krw=n=>Math.abs(n)>=1e8?fmt(n/1e8,2)+' 억 원':fmt(n,0)+' 원';
-const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const storageKey='virtual-grid-lab-v2';
-let grid=example(),selected={kind:'line',id:'L11'},placing=false,drag=null,history=[],result=null,baseline=null;
-try {const saved=localStorage.getItem(storageKey);if(saved)grid=validateGrid(JSON.parse(saved));} catch {}
-if(grid.scenario&&Array.from($('preset').options).some(o=>o.value===grid.scenario))$('preset').value=grid.scenario;
-if(!grid.lines.some(l=>l.id===selected.id))selected={kind:'node',id:grid.nodes[0].id};
-try {
-  const legacy=localStorage.getItem('virtual-grid-lab-v1');
-  if(legacy){
-    validateGrid(JSON.parse(legacy));$('legacy').hidden=false;
-    $('legacy').onclick=()=>{if(confirm('이전 브라우저 설계를 복원할까요? 현재 설계는 되돌리기로 복구할 수 있습니다.'))change(g=>{
-      const old=validateGrid(JSON.parse(legacy));for(const k of Object.keys(g))delete g[k];Object.assign(g,old);
-      selected={kind:'node',id:g.nodes[0].id};
-    });};
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=(v,d=1)=>Number.isFinite(v)?v.toLocaleString('ko-KR',{maximumFractionDigits:d}):'—';
+const num=v=>Math.max(0,Number(v)||0);
+const unit=(v,u,d=1)=>Number.isFinite(v)?fmt(v,d)+' '+u:'—';
+const won=v=>unit(v,'억 원',2);
+const opt=(values,selected)=>values.map(v=>'<option value="'+esc(v)+'" '+(v===selected?'selected':'')+'>'+esc(v)+'</option>').join('');
+const get=(o,path)=>path.split('.').reduce((v,k)=>v?.[k],o);
+function put(o,path,value){const keys=path.split('.'),last=keys.pop();keys.reduce((v,k)=>v[k],o)[last]=value;}
+function field(label,path,value,u='',step=1,min=0,max=null,scope='state'){
+  return '<label class="field">'+esc(label)+(u?'<span>'+esc(u)+'</span>':'')+
+    '<input type="number" data-'+scope+'="'+esc(path)+'" value="'+esc(value)+'" min="'+min+'" step="'+step+'" '+(max==null?'':'max="'+max+'"')+'></label>';
+}
+function selectField(label,path,value,values,scope='state'){
+  const names={business:'사업자 관점',social:'사회적 관점'};
+  return '<label class="field">'+esc(label)+'<select data-'+scope+'="'+esc(path)+'">'+values.map(v=>'<option value="'+esc(v)+'" '+(v===value?'selected':'')+'>'+esc(names[v]||v)+'</option>').join('')+'</select></label>';
+}
+const row=(a,b)=>'<div class="result-row"><span>'+esc(a)+'</span><b>'+esc(b)+'</b></div>';
+const metric=(a,b,u='')=>'<div class="metric"><small>'+esc(a)+'</small><strong>'+esc(b)+' <span class="unit">'+esc(u)+'</span></strong></div>';
+let state=defaultState(),post={surplus:100,hours:4,days:200,compute:30,industry:20,newMW:30,value:400,capex:200,opex:25,years:10,discount:6};
+let result=null,shown=null,draft=null,editId=null,pick='origin',recommendation=null,undo=null,seq=0,timer=0,playing=false,playTimer=0,compareSeq=0;
+let compareOptions={lineMW:50,lineCost:8,lineOM:.03,lead:5,essMW:30,essMWh:120,essCost:9};
+const worker=new Worker(new URL('./worker.js',import.meta.url),{type:'module'});
+const map=new GridMap($('map'),{region:chooseRegion,route:id=>{if(state.mode==='precise')openEditor(id);},line:showLine,bus:showBus,
+  corridor:c=>showDialog('권역 송전 구간',row('구간',state.origin+' → '+state.dest)+row('현재 송전',unit(c.flow,'MW'))+
+    row('가용 한도',unit(c.cap,'MW'))+'<p>점선은 권역 간 흐름 안내입니다. 실제 개별 선로는 지도에서 선택해 확인하세요.</p>')});
+function status(text){$('status').textContent=text;}
+function schedule(){
+  if(state.mode==='poster'){renderPoster();return;}
+  clearTimeout(timer);const id=++seq;status('계산 중');
+  timer=setTimeout(()=>worker.postMessage({id,kind:'simulate',state:structuredClone(state)}),140);
+}
+worker.onmessage=({data:m})=>{
+  if(m.kind==='evaluate')return;
+  if(m.kind==='compare'){if(m.id===compareSeq)renderComparison(m.result,m.error);return;}
+  if(m.id!==seq)return;
+  if(m.error||m.result?.status!=='optimal'){
+    status('계산 확인');$('result-body').innerHTML='<div class="warn">'+esc(m.error||m.result?.message||'계산할 수 없습니다.')+'</div>';
+    return;
   }
-}catch{}
-const diagram=$('diagram');
-const guideSteps=[
-  {title:'예시 계통을 골라 보세요',text:'예시 계통에서 여름 피크나 낮 재생 과잉을 선택하면 공급량과 미공급량이 바뀝니다.',action:'예시 선택으로 이동'},
-  {title:'어느 선로가 바쁜지 확인하세요',text:'빨간 선은 용량의 90% 이상을 사용합니다. 가장 많이 사용 중인 선로를 선택해 용량과 흐름을 살펴보세요.',action:'혼잡 선로 살펴보기'},
-  {title:'새 선로의 효과를 비교하세요',text:'미건설 선로 평가를 누르면 후보별 공급 변화와 연간 순편익을 볼 수 있습니다. 건설 적용 후 결과를 비교해 보세요.',action:'후보 선로 평가하기'}
-];
-let guideStep=0,guideOpen=true;
-try{guideOpen=localStorage.getItem('virtual-grid-guide-collapsed')!=='yes';}catch{}
-function moveTo(el){el?.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});}
-function renderGuide(){
-  $('guide-body').hidden=!guideOpen;
-  $('guide-toggle').setAttribute('aria-expanded',String(guideOpen));
-  $('guide-toggle').textContent=guideOpen?'안내 접기':'시작 안내 열기';
-  const s=guideSteps[guideStep];
-  $('guide-title').textContent=s.title;$('guide-text').textContent=s.text;$('guide-action').textContent=s.action;
-  $('guide-progress').textContent=(guideStep+1)+' / '+guideSteps.length+' 단계';
-  $('guide-prev').disabled=guideStep===0;
-  $('guide-next').textContent=guideStep===guideSteps.length-1?'안내 마치기':'다음 단계';
-  document.querySelectorAll('.guide-steps li').forEach((el,i)=>{
-    if(i===guideStep)el.setAttribute('aria-current','step');else el.removeAttribute('aria-current');
+  if(m.kind==='recommend'){
+    recommendation=m.result;status('계산 완료');renderRecommendation();return;
+  }
+  result=m.result;shown=structuredClone(state);status('계산 완료');renderAllResults();
+};
+worker.onerror=()=>{status('계산 오류');$('result-body').innerHTML='<div class="warn">계산 모듈을 불러오지 못했습니다. 페이지를 새로고침해 주세요.</div>';};
+function renderControls(){
+  $('scenario').innerHTML=SCENARIOS.map(([id,name])=>'<option value="'+id+'" '+(id===state.preset?'selected':'')+'>'+esc(name)+'</option>').join('');
+  $('grid-controls').innerHTML=selectField('주요 출발 권역','origin',state.origin,REGIONS)+selectField('주요 수요 권역','dest',state.dest,REGIONS)+
+    field('기존 구간 가용 용량','corridor',state.corridor,'MW',1)+field('선로 여유 사용률','availability',state.availability,'%',1,0,100)+
+    field('기준 조류 반영률','baseScale',state.baseScale,'%',1,0,100)+field('송전 손실률','loss',state.loss,'%',.1,0,99);
+  $('region-controls').innerHTML=REGIONS.map(r=>'<div class="region-box"><strong>'+r+'</strong>'+
+    [['renew','재생 발전','MW'],['firm','기타 발전','MW'],['local','지역 내 수요','MW'],['existing','이전 대상 포함 기존 부하','MW'],['new','조건부 신규 수요','MW']].map(([k,l,u])=>field(l,'regions.'+r+'.'+k,state.regions[r][k],u)).join('')+'</div>').join('')+
+    '<p class="hint">지역 내 수요는 지역 발전에서 먼저 차감합니다. 지역 발전 부족은 지도 정보에 표시되며, 수입 실험은 기존 부하와 신규 수요 항목으로 설정합니다. 신규 수요는 주요 수요 권역에 배분합니다.</p>'+
+    [['compute','연산 대상 비율'],['industry','산업 대상 비율'],['thermal','냉각·가열 대상 비율']].map(([k,l])=>field(l,'shares.'+k,state.shares[k],'%',1,0,100)).join('');
+  $('money-controls').innerHTML=[
+    ['잉여 시작 시각','start','시',1,0,23],['잉여 발생 지속','duration','h/일',1,0,24],['신규 수요 시작','peakStart','시',1,0,23],['신규 수요 지속','peakHours','h/일',1,0,24],
+    ['연간 발생일','days','일',1,0,365],['출발 전력 조달비','price','원/kWh',1,0,null],['기존 현지 발전비','localCost','원/kWh',1,0,null],
+    ['데이터센터 기회가치','value','원/kWh',1,0,null],['산업시설 기회가치','industryValue','원/kWh',1,0,null],
+    ['신규 수요 중 데이터센터','dcShare','%',1,0,100],['출력제어 감소 외부편익','curtailValue','원/kWh',1,0,null],
+    ['총 투자 예산','budget','억 원',1,0,null],['할인율','discount','%',.1,0,100],['분석 기간','years','년',1,1,50]
+  ].map(([l,k,u,st,min,max])=>field(l,k,state[k],u,st,min,max)).join('')+
+    selectField('사업 관점','perspective',state.perspective,['business','social'])+
+    '<label class="field"><input type="checkbox" data-state="gpuValueOn" '+(Number(state.gpuValueOn)?'checked':'')+'> GPU 기여이익으로 신규 가치 계산</label>'+
+    [['gpuRevenue','GPU 시간당 매출','원/GPU·h',1],['gpuNonPower','GPU 시간당 비전력비','원/GPU·h',1],['gpuKw','GPU 소비전력','kW',.01],['gpuUtil','GPU 가동률','%',1],['newPUE','신규 시설 PUE','배',.01]].map(([k,l,u,st])=>field(l,k,state[k],u,st)).join('')+
+    '<p class="hint">business는 사업자 비용, social은 사회적 관점으로 기업 보상금을 이전지출로 제외합니다.</p>';
+  $('objective').value=state.objective;$('target').value=state.target;
+  renderRoutes();
+}
+function renderRoutes(){
+  $('route-count').textContent=state.routes.length;
+  $('route-list').innerHTML=state.routes.length?state.routes.map(r=>{const t=TYPES.find(t=>t.id===r.type);
+    return '<div class="route-item"><span class="swatch" style="background:'+t.color+'"></span><button class="subtle" data-edit="'+esc(r.id)+'" style="padding:0;border:0;text-align:left;flex:1"><b>'+esc(t.name)+'</b><small>'+esc(r.origin)+' → '+esc(r.dest)+' · '+fmt(r.cap)+' MW</small></button><input class="toggle" type="checkbox" data-enable="'+esc(r.id)+'" '+(r.enabled!==false?'checked':'')+' aria-label="경로 활성화"></div>';
+  }).join(''):'<p class="empty">아직 구축한 경로가 없습니다. 먼저 기존 병목을 살펴보세요.</p>';
+  $('route-legend').innerHTML=state.routes.filter(r=>r.enabled!==false).map(r=>{const t=TYPES.find(t=>t.id===r.type);return '<span><i class="dot" style="background:'+t.color+'"></i>'+esc(t.name)+'</span>';}).join('');
+}
+function mode(mode){
+  state.mode=mode;closeEditor();$('line-info').hidden=true;stop();
+  $('precise-mode').classList.toggle('selected',mode==='precise');$('poster-mode').classList.toggle('selected',mode==='poster');
+  $('precise-controls').hidden=mode!=='precise';$('poster-controls').hidden=mode!=='poster';
+  $('add-map').hidden=mode==='poster';$('optimizer').hidden=mode==='poster';$('compare').hidden=mode==='poster';
+  if(mode==='poster'){seq++;renderPosterFields();renderPoster();}else{renderControls();schedule();}
+}
+const posterFields=[['잉여전력','surplus','MW'],['일일 발생시간','hours','h'],['연간 발생일','days','일'],['디지털 연산','compute','MW'],['산업 중간재','industry','MW'],['신규 가동 용량','newMW','MW'],['경제적 기회가치','value','원/kWh'],['초기 투자비','capex','억 원'],['연간 운영비','opex','억 원'],['분석 기간','years','년'],['할인율','discount','%']];
+function renderPosterFields(){$('poster-fields').innerHTML=posterFields.map(([l,k,u])=>field(l,k,post[k],u,k==='discount'?.1:1,0,k==='hours'?24:k==='days'?365:k==='years'?50:null,'post')).join('');}
+function renderPoster(){
+  const p=poster(post),routes=[makeRoute('compute','호남','수도권',post.compute),makeRoute('industry','호남','수도권',post.industry)];
+  routes[0].id='poster-compute';routes[1].id='poster-industry';
+  const hours=Array.from({length:24},(_,h)=>{
+    const active=h>=11&&h<11+Math.min(24,Math.floor(post.hours)),surplus=active?post.surplus:0;
+    const used=active&&post.hours>0?p.used*1000/(post.hours*post.days||Infinity):0;
+    const newMW=active?p.newMW:0,share=(post.compute+post.industry)>0?post.compute/(post.compute+post.industry):0;
+    const baseP=Math.min(used,Math.max(0,surplus-newMW)),physical=Math.max(0,baseP+newMW-used);
+    const regions=Object.fromEntries(REGIONS.map(r=>[r,{surplus:r==='호남'?surplus:0,new:r==='수도권'?newMW:0}]));
+    return {h,regions,base:{p:baseP,served:baseP,newServed:0},flows:physical?[{a:'호남',b:'수도권',mw:physical}]:[],
+      inputs:[used*share,used*(1-share)],outputs:[used*share,used*(1-share)],newMW,curtailed:Math.max(0,surplus-physical-used),shifted:used,loss:0,relief:baseP-physical};
   });
+  shown={...state,origin:'호남',dest:'수도권',routes,baseScale:50,availability:85};
+  result={hours,routes};renderTime();renderChart();renderMap();
+  $('result-body').innerHTML='<div class="hero-metric"><small>10년 기준 순현재가치 · 현재 입력 기간</small><strong class="'+(p.npv<0?'negative':'')+'">'+won(p.npv)+'</strong></div>'+
+    '<div class="metric-grid">'+metric('연간 잉여전력',fmt(p.available),'GWh')+metric('가상망 활용',fmt(p.used),'GWh')+
+    metric('신규 가동 전력',fmt(p.newGWh),'GWh')+metric('연간 순편익',fmt(p.net),'억 원')+'</div>'+
+    '<div class="result-section"><h3>포스터 경제성</h3>'+row('연간 기회가치',won(p.value))+row('초기 투자비',won(p.capex))+row('연간 운영비',won(p.opex))+
+    row('단순 회수기간',unit(p.payback,'년',2))+row('BCR',fmt(p.bcr,2))+row('ROI · 비할인',unit(p.roi,'%',1))+'</div>'+
+    '<p class="hint">시간 지연과 손실을 생략한 예시입니다. 지도 흐름은 단순화된 설명용입니다.</p>';
+  status('포스터 계산');
 }
-function setGuideOpen(open){
-  guideOpen=open;if(!open)$('guide-return').hidden=true;
-  try{localStorage.setItem('virtual-grid-guide-collapsed',open?'no':'yes');}catch{}renderGuide();
+function renderMap(){if(shown&&result)map.set(shown,result,num(state.viewHour));}
+function renderTime(){
+  $('hour').value=state.viewHour;$('time-label').textContent=String(state.viewHour).padStart(2,'0')+':00';
 }
-$('guide-toggle').onclick=()=>{if(!guideOpen)guideStep=0;setGuideOpen(!guideOpen);};
-$('guide-prev').onclick=()=>{guideStep=Math.max(0,guideStep-1);renderGuide();};
-$('guide-next').onclick=()=>{if(guideStep===guideSteps.length-1)setGuideOpen(false);else{guideStep++;renderGuide();}};
-$('guide-action').onclick=()=>{
-  if(guideStep===0){moveTo($('preset'));$('preset').focus({preventScroll:true});}
-  else if(guideStep===1){
-    const busiest=grid.lines.filter(l=>l.enabled&&result?.lines[l.id]).sort((a,b)=>result.lines[b.id].loading-result.lines[a.id].loading)[0];
-    if(busiest){selected={kind:'line',id:busiest.id};placing=false;draw();renderEditor();moveTo($('editor'));}
-    else {showNote('사용 중인 선로가 없습니다. 선로 목록에서 선로를 켜세요.');moveTo($('diagram'));}
-  }else {moveTo($('investment'));$('evaluate').click();}
-};
-if('IntersectionObserver' in window){
-  const observer=new IntersectionObserver(entries=>{
-    $('guide-return').hidden=entries[0].isIntersecting||!guideOpen;
-  },{threshold:0});
-  observer.observe(document.querySelector('.welcome-guide'));
+function renderChart(){
+  if(!result?.hours)return;
+  const a=result.hours,vals=a.map(h=>[h.regions[shown.origin]?.surplus||0,h.curtailed||0,h.newMW||0]);
+  const max=Math.max(1,...vals.flat()),w=480,base=96,plot=78;
+  let svg='<svg viewBox="0 0 480 116" preserveAspectRatio="none" role="img" aria-label="시간별 전력량">';
+  for(let j=0;j<=3;j++)svg+='<path d="M0 '+(base-j*plot/3)+' H480" stroke="#2b4053" stroke-width="1"/>';
+  vals.forEach(([sur,cur,n],h)=>{const x=h*20+3,bar=(v)=>v/max*plot;
+    svg+='<g data-hour="'+h+'" style="cursor:pointer"><rect x="'+x+'" y="'+(base-bar(sur))+'" width="14" height="'+bar(sur)+'" rx="2" fill="#526778"/>'+
+      '<rect x="'+(x+2)+'" y="'+(base-bar(cur))+'" width="10" height="'+bar(cur)+'" rx="2" fill="#42d39a"/>'+
+      '<rect x="'+(x+5)+'" y="'+(base-bar(n))+'" width="5" height="'+bar(n)+'" fill="#56a8ff"/>'+
+      (h===state.viewHour?'<rect x="'+h*20+'" y="8" width="20" height="90" fill="#82ddd7" opacity=".12"/>':'')+'</g>';
+    if(h%4===0)svg+='<text x="'+x+'" y="112" fill="#92a7bc" font-size="10">'+String(h).padStart(2,'0')+'</text>';
+  });$('chart').innerHTML=svg+'</svg>';
 }
-$('guide-return').onclick=()=>{moveTo(document.querySelector('.welcome-guide'));$('guide-toggle').focus({preventScroll:true});};
-renderGuide();
-function remember(){history.push(clone(grid));if(history.length>40)history.shift();$('undo').disabled=!history.length;}
-function persist(){try{localStorage.setItem(storageKey,JSON.stringify(grid));}catch{}}
-function nextId(prefix,items){let i=1;while(items.some(x=>x.id===prefix+i))i++;return prefix+i;}
-function lineName(l){const name=id=>grid.nodes.find(n=>n.id===id)?.name??id;return name(l.from)+' ↔ '+name(l.to);}
-function field(label,name,value,{min=0,max=10000,step='any',type='number',full=false}={}){
-  return '<label class="field'+(full?' full':'')+'">'+esc(label)+'<input name="'+esc(name)+'" type="'+type+
-    '" value="'+esc(value)+'" '+(type==='number'?'min="'+min+'" max="'+max+'" step="'+step+'"':'maxlength="40"')+' required></label>';
+function renderAllResults(){
+  renderTime();renderMap();renderChart();
+  if(state.mode!=='precise'||!result)return;
+  const r=result,h=r.hours[state.viewHour],origin=h.regions[state.origin],dest=h.regions[state.dest],neg=r.npv<0?'negative':'';
+  const f=h.flows.find(v=>v.a===state.origin&&v.b===state.dest)?.mw||0;
+  const lines=criticalLines(h.flows,state);
+  $('result-body').innerHTML='<div class="hero-metric"><small>'+state.years+'년 순현재가치</small><strong class="'+neg+'">'+won(r.npv)+'</strong></div>'+
+    '<div class="metric-grid">'+metric('현재 출발지 잉여',fmt(origin.surplus),'MW')+metric('잔여 출력제어',fmt(h.curtailed),'MW')+
+    metric('기존 부하 대체',fmt(h.shifted),'MW')+metric('신규 공급',fmt(h.newMW),'MW')+
+    metric('기존 구간 조류 감소',fmt(h.relief),'MW')+metric('송전 손실',fmt(h.loss),'MW')+'</div>'+
+    '<p class="hint">현재 '+String(state.viewHour).padStart(2,'0')+'시 · 기존 구간 '+fmt(f)+' MW / '+fmt(r.cap)+' MW. 신규 수요 '+fmt(dest.new)+' MW</p>'+
+    '<details class="result-section"><summary>주요 선로 부하율</summary>'+lines.map(v=>'<button class="subtle full" data-inspect="'+v.i+'" style="text-align:left;margin-top:5px">'+
+      esc(v.name)+' · '+fmt(v.load*100)+'%</button>').join('')+'<p class="hint">선택 구간 민감도가 있는 선로 중 정격 대비 부하율 순서입니다.</p></details>'+
+    '<div class="result-section"><h3>연간 에너지</h3>'+row('잉여 활용',unit(r.annualInput/1000,'GWh'))+row('남은 출력제어',unit(r.annualWaste/1000,'GWh'))+
+    row('기존 부하 대체',unit(r.annualShift/1000,'GWh'))+row('추가 신규 공급',unit(r.annualNew/1000,'GWh'))+row('선로 손실',unit(r.annualLoss/1000,'GWh'))+'</div>'+
+    '<div class="result-section"><h3>경제성</h3>'+row('초기 투자비',won(r.capex))+row('연간 고정 운영비',won(r.om))+row('연간 순운영비¹',won(r.operating))+
+    row('교체·잔존가치 순현재비용',won(r.lifecycleAdjustment))+row('연간 총편익',won(r.value))+row('연간 순편익',won(r.net))+row('ROI · 비할인',unit(r.roi,'%',1))+row('BCR',fmt(r.bcr,2))+
+    row('단순 회수기간',unit(r.payback,'년',2))+row('신규 1MW 확보비',won(r.costPerMW))+row('대체 1MWh 환산비',unit(r.costPerMWh,'원',0))+
+    '<p class="hint">¹ 기준 대비 조달·운영비 변화와 고정 운영비의 합입니다.</p></div>'+
+    '<details class="result-section"><summary>기술별 비용과 효과</summary>'+r.routes.map((v,i)=>{const t=TYPES.find(t=>t.id===v.type),q=r.routeStats[i];return '<div class="region-box"><strong style="color:'+t.color+'">'+esc(t.name)+'</strong>'+
+      row('기존 / 신규 용량',fmt(v.idleBuilt)+' / '+fmt(v.newBuilt)+' MW')+row('초기 투자',won(v.cost))+row('연간 고정비',won(v.cap*v.om))+
+      row('연간 입력',unit(q.input/1000,'GWh'))+row('대체·방전 출력',unit(q.delivered/1000,'GWh'))+row('연간 변동비',won(q.cost))+'</div>';}).join('')+
+    '<p class="hint">공유 계통의 신규 편익은 기술별 합산이 불가능해 전체 경제성에 한 번만 반영합니다.</p>'+
+    '<button id="evaluate" class="full">기술별 단독 손익·손익분기 계산</button><div id="evaluation-output"></div></details>'+
+    '<details class="result-section"><summary>사업화 손익분기</summary>'+row('최대 허용 투자비',won(r.breakEven.maxCapex))+row('최대 연간 고정 운영비',won(r.breakEven.maxOpex))+
+    row('최소 연간 발생시간¹',unit(r.breakEven.minHours,'h',0))+'<p class="hint">¹ 현재 시간당 순기여가 일정하다는 선형 근사입니다. 제약이 바뀌면 다시 계산해야 합니다.</p></details>'+
+    (r.warnings.length?r.warnings.map(w=>'<div class="warn">'+esc(w)+'</div>').join(''):'');
 }
-function nodeOptions(chosen){
-  return grid.nodes.map(n=>'<option value="'+esc(n.id)+'" '+(n.id===chosen?'selected':'')+'>'+esc(n.name)+'</option>').join('');
+function chooseRegion(r){
+  if(draft){draft[pick]=r;if(draft.origin===draft.dest)draft[pick==='origin'?'dest':'origin']=REGIONS.find(v=>v!==r);pick=pick==='origin'?'dest':'origin';renderEditor();return;}
+  const d=result?.hours?.[state.viewHour]?.regions?.[r];
+  showDialog(r+' 권역',d?row('발전',unit(d.gen,'MW'))+row('지역 내 수요',unit(d.local,'MW'))+row('지역 발전 부족',unit(d.localShortfall,'MW'))+row('잉여',unit(d.surplus,'MW'))+row('기존 대상 부하',unit(d.existing,'MW'))+row('신규 수요',unit(d.new,'MW')):'<p>계산 중입니다.</p>');
 }
+function openEditor(id=null){
+  if(state.mode!=='precise')return;
+  mobilePanel('map');
+  const existing=state.routes.find(r=>r.id===id);editId=existing?.id||null;
+  draft=existing?structuredClone(existing):makeRoute('compute',state.origin,state.dest,30);pick='origin';
+  $('line-info').hidden=true;$('editor').hidden=false;renderEditor();
+}
+function closeEditor(){draft=null;editId=null;$('editor').hidden=true;}
 function renderEditor(){
-  const host=$('editor');let n=selected.kind==='node'?grid.nodes.find(x=>x.id===selected.id):null;
-  let l=selected.kind==='line'?grid.lines.find(x=>x.id===selected.id):null;
-  if(selected.kind==='newNode') n={name:'새 모선',generation:0,cost:180.01,demand:0,value:1673,x:selected.x,y:selected.y};
-  if(selected.kind==='newLine') {
-    const spec={lengthKm:80,voltageKV:345,currentKA:1.2,powerFactor:.95,rOhmKm:.037,xOhmKm:.367,costPerKm:32};
-    l={from:grid.nodes[0].id,to:grid.nodes[1]?.id??'',...lineFromSpec(spec),spec,enabled:false,planned:true};
+  if(!draft)return;
+  $('editor-title').textContent=editId?'가상 송전망 수정':'가상 송전망 구축';
+  const t=TYPES.find(t=>t.id===draft.type);
+  $('editor-body').innerHTML='<label class="field">1 · 기술 선택<select data-draft="type">'+TYPES.map(v=>'<option value="'+v.id+'" '+(v.id===draft.type?'selected':'')+'>'+esc(v.name)+'</option>').join('')+'</select></label>'+
+    '<p class="hint">'+esc(t.description)+'</p>'+selectField('2 · 출발 권역','origin',draft.origin,REGIONS,'draft')+
+    selectField('3 · 목적 권역','dest',draft.dest,REGIONS,'draft')+
+    '<div class="editor-actions"><button data-pick="origin" class="'+(pick==='origin'?'primary':'')+'">지도에서 출발</button><button data-pick="dest" class="'+(pick==='dest'?'primary':'')+'">지도에서 목적</button></div>'+
+    field('4 · 구축 용량','cap',draft.cap,'MW',.1,0,null,'draft')+
+    field('최적화 구축 상한','maxCap',draft.maxCap??100,'MW',.1,0,null,'draft')+
+    '<details open><summary>5 · 기존 자원·투자</summary>'+
+    [['idle','기존 유휴 용량','MW',1],['idleUse','기존 자원 활용률','%',1],['idleCost','기존 자원 개조비','억원/MW',.1],['om','연간 고정 운영비','억원/MW',.01]].map(([k,l,u,st])=>field(l,k,draft[k],u,st,0,k==='idleUse'?100:null,'draft')).join('')+'</details>'+
+    '<details open><summary>6 · 기술별 조건</summary>'+(draft.type==='industry'?'<label class="field">대상 산업공정<select data-process>'+PROCESSES.map(p=>'<option value="'+p.id+'" '+((draft.process||'custom')===p.id?'selected':'')+'>'+p.name+'</option>').join('')+'</select></label>':'')+
+    FIELDS[draft.type].map(([k,l,u,v])=>k==='transport'?selectField(l,k,String(draft[k]),['0','1'],'draft'):
+      field(l,k,draft[k]??v,u,typeof v==='number'&&v<10?.01:1,0,u==='%'?100:null,'draft')).join('')+'</details>';
+  $('delete-route').hidden=!editId;previewDraft();
+}
+function previewDraft(){
+  if(!draft)return;const tech=technology(draft),idle=Math.min(num(draft.cap),num(draft.idle)*num(draft.idleUse)/100);
+  const cost=idle*capitalRate(draft,true)+(num(draft.cap)-idle)*capitalRate(draft);
+  $('editor-preview').innerHTML='<b>7 · 적용 전 확인</b><br>기존 활용 '+fmt(idle)+' MW · 신규 '+fmt(num(draft.cap)-idle)+' MW<br>투자비 '+won(cost)+' · 최대 환산계수 '+fmt(tech.factor,2)+'<br>지연 '+tech.delay+'h'+
+    (draft.origin===draft.dest?'<br>출발과 목적 권역을 다르게 선택하세요.':'')+
+    (Number.isFinite(tech.max)&&draft.cap>tech.max?'<br>물리 상한 '+unit(tech.max,'MW')+' 초과':'');
+  $('save-route').disabled=draft.origin===draft.dest||!num(draft.cap);
+}
+function saveRoute(){
+  if(!draft||draft.origin===draft.dest||!num(draft.cap))return;
+  if(editId)state.routes=state.routes.map(r=>r.id===editId?draft:r);else state.routes.push(draft);
+  closeEditor();renderRoutes();recommendation=null;$('recommendation').innerHTML='';schedule();
+}
+function showLine(i,l){
+  mobilePanel('map');
+  $('editor').hidden=true;draft=null;const e=GRID.edges[i];$('line-info').hidden=false;
+  const info=lineSnapshot(i,result?.hours?.[state.viewHour]?.flows||[],state);
+  $('line-body').innerHTML='<h3>'+esc(e[3])+'</h3>'+row('모선',GRID.buses[e[0]][0]+' ↔ '+GRID.buses[e[1]][0])+
+    row('정격',unit(info.rating,'MW'))+row('현재 모델 조류',unit(info.flow,'MW'))+row('정격 대비 부하율',unit(info.load*100,'%',1))+
+    '<label class="field">이 선로 여유 사용률 <span>%</span><input type="number" min="0" max="100" data-line="'+i+'" value="'+esc(state.lineOverrides[i]??state.availability)+'"></label>'+
+    '<p class="hint">기준 조류는 과거 모델에서 가져온 추정치에 반영률을 적용한 값입니다.</p>';
+}
+function showBus(i,plant){
+  const b=GRID.buses[i],connected=GRID.edges.filter(e=>e[0]===i||e[1]===i);
+  const head=connected.reduce((a,e)=>a+Math.max(0,e[7]-Math.abs(e[8])*state.baseScale/100),0);
+  showDialog(plant?'발전 모선':'모선 정보',row('이름',b[0])+row('권역',b[1])+row('전압',unit(b[2],'kV'))+
+    row('연결 설비',unit(connected.length,'개',0))+row('연결 설비 여유 합계',unit(head,'MW'))+
+    '<p>연결 설비 여유의 합계는 변전소의 실제 공급 가능 용량을 뜻하지 않습니다.</p>');
+}
+function showDialog(title,body){$('dialog-title').textContent=title;$('dialog-body').innerHTML=body;if(!$('info-dialog').open)$('info-dialog').showModal();}
+function renderRecommendation(){
+  const r=recommendation;if(!r)return;
+  $('recommendation').innerHTML='<div class="recommend"><b>추천 결과</b>'+
+    r.routes.map(v=>row(TYPES.find(t=>t.id===v.type).name,unit(v.cap,'MW'))).join('')+
+    row('예상 NPV',won(r.npv))+row('수동 대비 NPV',won(r.npv-(result?.npv||0)))+
+    '<p>적용하면 현재 경로를 추천 조합으로 교체합니다.</p><button class="primary full" id="apply-rec">지도에 적용</button></div>';
+}
+function requestCompare(){const id=++compareSeq;$('compare-output').innerHTML='<p>비교 계산 중입니다.</p>';
+  worker.postMessage({id,kind:'compare',state:structuredClone(state),options:compareOptions});}
+function openCompare(){
+  const labels=[['lineMW','증설 용량','MW'],['lineCost','증설 단가','억원/MW'],['lineOM','증설 연간 운영비','억원/MW·년'],['lead','증설 소요기간','년'],
+    ['essMW','ESS 출력','MW'],['essMWh','ESS 저장량','MWh'],['essCost','ESS 투자 단가','억원/MW']];
+  showDialog('방식별 비교','<p>동일한 수요와 기간에서 비교합니다. 증설은 준공 후 편익이 발생하고 투자비는 첫해에 지출한다고 가정합니다.</p>'+
+    labels.map(([k,l,u])=>field(l,k,compareOptions[k],u,.1,0,null,'compare')).join('')+
+    '<button id="run-compare" class="primary">다시 계산</button><div id="compare-output"></div>');requestCompare();
+}
+function renderComparison(rows,error){
+  if(!$('compare-output'))return;
+  $('compare-output').innerHTML=error?'<p class="warn">'+esc(error)+'</p>':'<table><thead><tr><th>방식</th><th>투자비</th><th>연 순편익</th><th>NPV</th><th>신규</th></tr></thead><tbody>'+
+    rows.map(r=>'<tr><td>'+esc(r.name)+'</td>'+(r.error?'<td colspan="4">'+esc(r.error)+'</td>':
+      '<td>'+won(r.capex)+'</td><td>'+won(r.net)+'</td><td>'+won(r.npv)+'</td><td>'+unit(r.newGWh,'GWh')+(r.lead?'<br>준공 '+unit(r.lead,'년'):'')+'</td>')+'</tr>').join('')+
+    '</tbody></table><p class="hint">증설은 권역 한도와 현재 가장 제한적인 선로 한 곳의 정격을 함께 늘립니다. ESS는 출발지에서 충전한 뒤 기존 계통을 통해 공급합니다. 준공 전에는 가상망 편익만 반영합니다.</p>';
+}
+function method(){
+  showDialog('계산식과 자료 출처',`
+    <h3>자료의 구분</h3>
+    <table><tr><th>구분</th><th>내용</th></tr>
+      <tr><td>기존 자료</td><td>이전 공개 모델의 국내 모선 좌표·명칭·전압, 선로 연결·정격·임피던스. 입력 CSV에서 파생한 자료입니다. 지도 연결선은 실제 철탑 경로와 다릅니다.</td></tr>
+      <tr><td>모델 추정</td><td>이전 모델의 기준 조류와 권역별 민감도, 사용자가 정한 기준 조류 반영률 및 선로 여유. 실시간 계측값이 아닙니다.</td></tr>
+      <tr><td>가상 입력</td><td>지역 발전·수요, 운영 시간, 손실률, 기술별 자원·가격·효율, 경제적 기회가치와 예산. 포스터 값은 제안서의 가정입니다.</td></tr>
+    </table>
+    <h3>계통과 시간</h3>
+    <p>각 시간의 출발 잉여 = max(0, 발전 − 지역 내 수요)입니다. 선택한 시간 밖에는 재생 발전이 지역 수요를 넘지 않는다고 가정합니다. 하루 24개 시간의 결과에 연간 발생일을 곱합니다.</p>
+    <p>선로 조류 = 기준 조류 × 반영률 + Σ(권역 민감도 × 권역 송전 MW)입니다. 민감도는 기존 모델의 호남 주입·각 권역 인출 결과의 차이를 이용합니다. 선로 여유는 |기준 조류| + max(0, 정격 − |기준 조류|) × 여유 사용률입니다. 정격 MVA를 역률 1의 MW 한도로 근사합니다. 전압·무효전력·고장 시 안전성은 검증하지 않습니다.</p>
+    <p>지역별 공급수지에서 기존에 공급되던 수요를 보전하고, 전력 이동·현지 발전·가상 대체·신규 수요를 맞춥니다. 출발지 입력과 실제 송전량의 합은 해당 시간의 잉여를 넘지 않습니다. 기존 대상 부하는 연산·산업·냉각별 한도를 공유합니다. 기본 손실은 구간별 일정 비율입니다.</p>
+    <h3>기술별 계산</h3>
+    <table><tr><th>기술</th><th>작동 원리</th></tr>
+      <tr><td>디지털 연산</td><td>대체 MW = 입력 MW × 목적 PUE / 출발 PUE × 이전 비율 × 재사용 확률 × GPU 가동률. 사전 연산분은 설정 시간 후 반영하며 실시간 연산은 통신 지연이 기한 이내여야 합니다.</td></tr>
+      <tr><td>산업 중간재</td><td>생산량 = 입력 MWh / 출발 원단위. 대체 MW = 생산량 × 목적 원단위 × 공정 분리율 × 품질 유지율. 생산·운송 시간 후 반영합니다.</td></tr>
+      <tr><td>물류 에너지</td><td>차량당 배터리에서 예비 SOC와 거리 × 주행 원단위를 제외하고 충방전 효율을 적용합니다. 처리 용량은 차량 수 × 배터리 / 왕복 시간으로 제한합니다.</td></tr>
+      <tr><td>열·냉열</td><td>열 MWh = 전기 MWh × 출발 COP. 대체 전력 = 열에너지 × (1 − 시간당 손실률)^시간 / 목적 COP − 보조 소비. 물질 용량은 질량 × (비열 × 온도 차 + 잠열)로 환산합니다.</td></tr>
+      <tr><td>지역 부하 교환</td><td>이전 MW = 입력 × 이전 가능 비율 × 신뢰도 × 승인 비율. 사업자 관점은 보상금을 비용으로 포함하고 사회적 관점은 이전지출로 제외합니다.</td></tr>
+      <tr><td>유휴 배터리</td><td>SOC(t) = SOC(t−1) + 충전 × 충전효율 − 방전 / 방전효율. SOH와 SOC 범위, 출력 한도를 적용합니다. 계통 방식은 출발지로 방전한 뒤 선로 한도를 거쳐야 합니다. 운송 방식은 도착 지연과 운송 효율을 적용합니다. 사용 기간마다 동일 설비를 교체하고 분석 종료 시 잔존가치를 반영합니다.</td></tr>
+    </table>
+    <h3>경제성</h3>
+    <p>신규 편익 = 기준 대비 신규 공급 MWh × 원/kWh × 1,000. GPU 방식은 (시간당 매출 − 비전력비) × 가동률 / (GPU kW × 신규 PUE)로 원/kWh를 계산합니다. 신규 공급은 물리 수지에 반영된 양만 인정합니다.</p>
+    <p>연간 순편익 = 신규 편익 + 선택한 출력제어 외부편익 − 기준 대비 조달·운영비 증가 − 고정 운영비. NPV = −초기 투자비 − 교체비 현재가치 + 잔존가치 현재가치 + 연간 순편익 × [1 − (1 + 할인율)<sup>−기간</sup>] / 할인율입니다. 할인율 0이면 기간을 곱합니다.</p>
+    <p>ROI는 비할인 누적 순편익에서 투자비를 뺀 값을 투자비로 나눕니다. BCR은 할인 편익 / (투자비 + 할인 순운영비)입니다. 회수기간은 투자비 / 연간 순편익입니다. 순운영비가 음수이면 BCR은 해석에 주의하세요.</p>
+    <p>손익분기 투자비는 연간 순편익의 현재가치입니다. 필요 유휴 용량은 신규·기존 단가 차이로 역산합니다. 최소 발생시간은 시간당 기여이익이 유지된다는 선형 근사입니다. 개별 기술 평가에서 수치를 확인할 수 있습니다.</p>
+    <h3>최적화와 한계</h3>
+    <p>선형계획으로 시간별 입력·방전·송전·신규 공급과 기존/신규 구축 용량을 결정합니다. 예산, 기술 상한, 수요, 공유 부하, 저장 상태와 선로 한도를 적용합니다. 혼잡 목표는 선택 구간에 가장 민감한 16개 선로의 80% 초과를 최소화합니다.</p>
+    <p>시나리오의 반복 일자는 동일한 대표일로 가정합니다. 연도별 가격 변화, 실제 계약·인허가, 설비 교체, 세금, AC 조류 및 N−1 검증은 별도 연구가 필요합니다. 기본 단가 대부분은 실증 견적이 아닌 편집 가능한 실험 가정입니다.</p>
+    <h3>참고 자료</h3>
+    <p><a href="https://psl.gist.ac.kr/psl/sub01_100933.do" target="_blank" rel="noopener">GIST 전력망 지도</a> · <a href="https://psl.gist.ac.kr/prog/bbsArticle/BBSMSTR_000000012527/list.do" target="_blank" rel="noopener">GIST 시험계통 자료</a> · <a href="https://arxiv.org/abs/2606.12791" target="_blank" rel="noopener">Korea 시험계통 논문</a></p>
+    <p><a href="https://epsis.kpx.or.kr/epsisnew/selectEkccIntro.do?menuId=090101" target="_blank" rel="noopener">전력거래소 EPSIS</a> · <a href="https://new.kpx.or.kr/boardDownload.es?bid=0089&list_no=77105&seq=3" target="_blank" rel="noopener">2025 전력시장 통계</a> · <a href="https://www.naturalearthdata.com/downloads/50m-cultural-vectors/50m-admin-0-countries/" target="_blank" rel="noopener">Natural Earth 지도</a></p>
+    <p><a href="https://www.energy.gov/sites/default/files/2024-07/best-practice-guide-data-center-design.pdf" target="_blank" rel="noopener">미국 에너지부 데이터센터 PUE 지침</a> · <a href="https://www.iea.org/files/431d7d22-039e-46d3-9832-090a8b4075fc/EnergyandAIinEastAsia.pdf" target="_blank" rel="noopener">IEA 동아시아 데이터센터 PUE</a></p>
+    <p><a href="https://www.energy.gov/cmei/2022-grid-energy-storage-technology-cost-and-performance-assessment" target="_blank" rel="noopener">미국 에너지부 저장 비용·성능 평가</a> · <a href="https://www.nrel.gov/docs/fy23osti/85332.pdf" target="_blank" rel="noopener">NREL 배터리 비용 전망</a> · <a href="https://www.energy.gov/cmei/buildings/articles/dual-purpose-heating-cooling-thermal-battery-flexible-and-energy-efficient" target="_blank" rel="noopener">미국 에너지부 열 저장</a></p>
+    <p>GPU 신규비 추정 약 305억 원/MW = 300,107달러 × 가정 환율 1,400원 × 1,000 / (10.2kW × PUE 1.35) / 1억입니다. 서버 가격은 <a href="https://signal65.com/wp-content/uploads/2025/02/Reshaping-AI-Accelerator-Economic-Landscape_Signal65-Insights.pdf" target="_blank" rel="noopener">Signal65의 2025년 견적 사례</a>, 서버 전력은 <a href="https://epoch.ai/latest/nvidia-rubin-ai-compute-buildout" target="_blank" rel="noopener">Epoch의 H100 전력 사례</a>를 이용했습니다. 건물·네트워크 증설비는 제외했습니다.</p>
+    <p>산업 원단위 예시의 전기로는 <a href="https://www.iea.org/files/135d18c1-7640-4918-ad53-c093130f2513/Energy_Efficiency_Indicators_Essentials_for_Policy_Making.pdf#page=89" target="_blank" rel="noopener">IEA 1.6GJ/톤</a>을 3.6으로 나눴습니다. 시멘트는 <a href="https://www.iea.org/articles/driving-energy-efficiency-in-heavy-industries" target="_blank" rel="noopener">IEA 산업 자료</a>의 100kWh/톤, 알루미늄은 <a href="https://www.energy.gov/sites/prod/files/2013/11/f4/aluminum.pdf#page=15" target="_blank" rel="noopener">미국 에너지부의 과거 15.18kWh/kg 사례</a>를 사용했습니다. 공장별 실측값과 다를 수 있습니다.</p>
+    <p>위 자료는 계산 구조와 비용 범위를 검토하는 참고 자료입니다. 국내 개별 프로젝트의 단가로 직접 적용하지 않았습니다. 전력 가격과 가치 입력은 실제 계약에 맞게 변경하세요.</p>
+  `); 
+}
+function help(){
+  showDialog('처음 사용하는 방법',`
+    <h3>1 · 기준 상태 살펴보기</h3><p>왼쪽에서 시나리오를 선택하고 아래 시간 막대를 움직여 잉여와 병목이 발생하는 시간을 확인하세요. 지역 이름과 선로를 누르면 상세 정보를 볼 수 있습니다.</p>
+    <h3>2 · 경로 직접 구축</h3><p>지도 위 경로 구축을 누르세요. 기술을 고르고 출발·목적 권역을 지도에서 선택한 뒤 용량과 기존 유휴 자원을 설정하세요. 여러 경로를 동시에 추가할 수 있습니다.</p>
+    <h3>3 · 손익과 추천 비교</h3><p>오른쪽에서 현재 공급량과 연간 손익을 확인하세요. 최적 조합 계산 후 지도에 적용하면 추천 경로가 생성됩니다. 방식 비교에서 송전망 증설과 ESS도 비교할 수 있습니다.</p>
+    <h3>4 · 포스터 재현</h3><p>왼쪽의 포스터 재현을 선택하면 100MW·4시간·200일 예시를 간단한 식으로 확인할 수 있습니다. 정밀 실험은 시간 지연과 효율, 선로 제약을 별도로 적용합니다.</p>
+    <p>자료의 근거와 계산식은 상단 계산·자료에서 확인하세요.</p>
+    <h3>공개 사이트 접속</h3><img src="./grid-flow-lab-qr.svg" alt="공개 사이트 접속 QR 코드" width="150" height="150">
+    <p><a href="https://grid-flow-lab.xoxo0511.chatgpt.site" target="_blank" rel="noopener">Grid Flow Lab 공개 사이트</a></p>
+  `);
+}
+let evaluationSeq=0;
+worker.addEventListener('message',({data:m})=>{
+  if(m.kind!=='evaluate'||m.id!==evaluationSeq)return;
+  const target=$('evaluation-output');if(!target)return;
+  target.innerHTML=m.error?'<p class="warn">'+esc(m.error)+'</p>':m.result.length?m.result.map(v=>{
+    const r=state.routes.find(q=>q.id===v.id),t=TYPES.find(t=>t.id===r?.type);
+    return '<div class="region-box"><strong>'+esc(t?.name||'기술')+'</strong>'+(v.error?'<p>'+esc(v.error)+'</p>':
+      row('단독 NPV',won(v.npv))+row('최대 투자비',won(v.maxCapex))+row('최대 연간 운영비',won(v.maxOpex))+
+      row('최소 발생시간',unit(v.minHours,'h/년',0))+row('필요 유휴 용량',unit(v.minIdle,'MW'))+
+      (v.requiredIdleFeasible===false?'<p class="hint">현재 유휴 자원 범위에서는 투자비 조건을 충족하지 못합니다.</p>':''))+'</div>';
+  }).join(''):'<p class="hint">먼저 가상망을 추가하세요.</p>';
+});
+function updateState(el){
+  if(el.dataset.state!==undefined){
+    const k=el.dataset.state;let v=el.type==='checkbox'?Number(el.checked):el.type==='number'?Number(el.value):el.value;
+    if(typeof v==='number'){v=Math.max(Number(el.min||0),Math.min(el.max!==''?Number(el.max):Infinity,Number.isFinite(v)?v:0));}
+    put(state,k,v);
+    if((k==='origin'||k==='dest')&&state.origin===state.dest){const other=k==='origin'?'dest':'origin';state[other]=REGIONS.find(r=>r!==v);renderControls();}
+    recommendation=null;$('recommendation').innerHTML='';schedule();
+  }else if(el.dataset.post!==undefined){
+    const k=el.dataset.post;post[k]=Math.max(Number(el.min||0),Math.min(el.max!==''?Number(el.max):Infinity,Number(el.value)||0));renderPoster();
+  }else if(el.dataset.draft!==undefined&&draft){
+    const k=el.dataset.draft,v=el.type==='number'?Math.max(Number(el.min||0),Math.min(el.max!==''?Number(el.max):Infinity,Number(el.value)||0)):el.value;
+    if(k==='type'){
+      const next=makeRoute(v,draft.origin,draft.dest,draft.cap);for(const key of ['id','idle','idleUse','idleCost','om','maxCap','enabled'])next[key]=draft[key];
+      draft=next;renderEditor();
+    }else{draft[k]=k==='transport'?Number(v):v;
+      if(draft.type==='industry'&&['sourceUnit','destUnit'].includes(k)){draft.process='custom';const p=document.querySelector('[data-process]');if(p)p.value='custom';}
+      previewDraft();}
+  }else if(el.dataset.line!==undefined){
+    state.lineOverrides[el.dataset.line]=Math.max(0,Math.min(100,Number(el.value)||0));recommendation=null;$('recommendation').innerHTML='';schedule();
+  }else if(el.dataset.compare!==undefined){
+    compareOptions[el.dataset.compare]=Math.max(0,Number(el.value)||0);
   }
-  if(n){
-    const fresh=selected.kind==='newNode';
-    host.innerHTML='<h3>'+(fresh?'새 모선':'모선 · '+esc(n.name))+'</h3><p class="form-note">발전 가능량은 최대 발전 전력입니다. 수요와 공급 가치는 이 지점의 필요 전력과 미공급 비용을 나타냅니다.</p><form id="edit-form"><div class="fields">'+
-      field('모선 이름','name',n.name,{type:'text',full:true})+
-      field('발전 가능량 (MW)','generation',n.generation)+field('발전비 (원/kWh)','cost',n.cost,{max:10000})+
-      field('수요 (MW)','demand',n.demand)+field('공급 가치 (원/kWh)','value',n.value,{max:10000})+
-      '</div><div class="form-actions"><button class="primary" type="submit">'+(fresh?'모선 추가':'모선 적용')+'</button>'+
-      (fresh?'<button type="button" id="cancel-edit">취소</button>':'<button type="button" id="delete-item" class="danger">모선 삭제</button>')+'</div></form>';
-    $('edit-form').onsubmit=e=>{
-      e.preventDefault();const f=new FormData(e.currentTarget),name=String(f.get('name')).trim();
-      if(!name)return;
-      change(g=>{
-        const values={name,generation:+f.get('generation'),cost:+f.get('cost'),demand:+f.get('demand'),value:+f.get('value')};
-        if(fresh){const id=nextId('N',g.nodes);g.nodes.push({id,x:n.x,y:n.y,...values});selected={kind:'node',id};}
-        else Object.assign(g.nodes.find(x=>x.id===n.id),values);
-      });
-    };
-    if(!fresh)$('delete-item').onclick=()=>{
-      if(grid.nodes.length<=1){showNote('모선은 하나 이상 필요합니다.');return;}
-      if(confirm('이 모선과 연결된 선로를 함께 삭제할까요?'))change(g=>{
-        g.nodes=g.nodes.filter(x=>x.id!==n.id);g.lines=g.lines.filter(x=>x.from!==n.id&&x.to!==n.id);selected={kind:'node',id:g.nodes[0].id};
-      });
-    };
-  }else if(l){
-    const fresh=selected.kind==='newLine';
-    host.innerHTML='<h3>'+(fresh?'새 선로 후보':esc(lineName(l)))+'</h3><p class="form-note">용량은 전달 한도입니다. 거리와 전압을 바탕으로 계산하거나 직접 입력할 수 있습니다.</p><form id="edit-form"><div class="fields">'+
-      '<label class="field">시작 모선<select name="from">'+nodeOptions(l.from)+'</select></label>'+
-      '<label class="field">끝 모선<select name="to">'+nodeOptions(l.to)+'</select></label>'+
-      field('용량 (MW)','capacity',l.capacity,{min:1})+
-      field('건설비 (억 원)','capital',l.capital,{max:100000})+
-      field('리액턴스 (pu)','reactance',l.reactance,{min:.000001,max:2})+
-      field('저항 (pu)','resistance',l.resistance,{max:1})+'</div>'+
-      '<label class="check"><input type="checkbox" name="manual" '+(!l.spec?'checked':'')+'> 계산값 직접 입력</label>'+
-      '<details class="settings" id="physical"><summary>전압·거리로 선로값 계산</summary><div class="fields">'+
-      field('거리 (km)','lengthKm',l.spec?.lengthKm??80,{min:1,max:1000})+
-      field('전압 (kV)','voltageKV',l.spec?.voltageKV??345,{min:1,max:1200})+
-      field('전류 한도 (kA)','currentKA',l.spec?.currentKA??1.2,{min:.001,max:20})+
-      field('역률','powerFactor',l.spec?.powerFactor??.95,{min:.1,max:1})+
-      field('저항 (Ω/km)','rOhmKm',l.spec?.rOhmKm??.037,{min:0,max:10})+
-      field('리액턴스 (Ω/km)','xOhmKm',l.spec?.xOhmKm??.367,{min:.001,max:10})+
-      field('건설 단가 (억 원/km)','costPerKm',l.spec?.costPerKm??32,{min:0,max:1000})+
-      '</div></details>'+
-      '<label class="check"><input type="checkbox" name="enabled" '+(l.enabled?'checked':'')+'> '+(l.planned?'건설하여 사용':'선로 사용')+'</label>'+
-      '<p class="form-note">'+(l.planned?'신설 선로의 건설비가 연간 비용에 반영됩니다.':'기존 선로의 건설비는 매몰비용으로 처리합니다.')+'</p>'+
-      '<div class="form-actions"><button class="primary" type="submit">'+(fresh?'후보 추가':'선로 적용')+'</button>'+
-      (fresh?'<button type="button" id="cancel-edit">취소</button>':'<button type="button" id="delete-item" class="danger">선로 삭제</button>')+'</div></form>';
-    const form=$('edit-form'), names=['lengthKm','voltageKV','currentKA','powerFactor','rOhmKm','xOhmKm','costPerKm'];
-    const readSpec=()=>Object.fromEntries(names.map(k=>[k,+form.elements[k].value]));
-    const sync=()=>{
-      const manual=form.elements.manual.checked;
-      for(const k of ['capacity','reactance','resistance','capital'])form.elements[k].readOnly=!manual;
-      for(const k of names)form.elements[k].disabled=manual;
-      if(!manual&&names.every(k=>form.elements[k].validity.valid)){
-        const v=lineFromSpec(readSpec());
-        for(const k of ['capacity','reactance','resistance','capital'])form.elements[k].value=k==='capital'&&!l.planned?0:v[k];
-      }
-    };
-    form.addEventListener('input',sync);sync();
-    form.onsubmit=e=>{
-      e.preventDefault();const f=new FormData(e.currentTarget);
-      if(f.get('from')===f.get('to')){showNote('서로 다른 모선을 선택하세요.');return;}
-      change(g=>{
-        const values={from:f.get('from'),to:f.get('to'),capacity:+f.get('capacity'),capital:+f.get('capital'),
-          reactance:+f.get('reactance'),resistance:+f.get('resistance'),enabled:f.has('enabled')};
-        if(!f.has('manual'))values.spec=readSpec();
-        if(fresh){const id=nextId('L',g.lines);g.lines.push({id,planned:true,...values});selected={kind:'line',id};}
-        else {const target=g.lines.find(x=>x.id===l.id);delete target.spec;Object.assign(target,values);}
-      });
-    };
-    if(!fresh)$('delete-item').onclick=()=>{if(confirm('선로를 설계에서 삭제할까요?'))change(g=>{
-      g.lines=g.lines.filter(x=>x.id!==l.id);selected={kind:'node',id:g.nodes[0].id};
-    });};
-  }else host.innerHTML='<p class="muted">배치도에서 모선 또는 선로를 선택하세요.</p>';
-  if($('cancel-edit'))$('cancel-edit').onclick=()=>{selected={kind:'node',id:grid.nodes[0].id};placing=false;renderEditor();draw();};
 }
-function renderSettings(){
-  const s=grid.settings;
-  $('settings-form').innerHTML='<p class="form-note">같은 계통 상태가 지속된다고 보는 시간과 투자비를 나누어 계산할 조건입니다.</p><div class="fields">'+field('연간 적용 시간 (h)','hours',s.hours,{max:8760})+
-    field('사업 수명 (년)','years',s.years,{min:1,max:100,step:1})+
-    field('할인율 (%)','discount',s.discount,{max:50})+field('연 유지비율 (%)','maintenance',s.maintenance,{max:30})+
-    '</div><button type="submit">경제성 설정 적용</button>';
-  $('settings-form').onsubmit=e=>{e.preventDefault();const f=new FormData(e.currentTarget);change(g=>{
-    g.settings={hours:+f.get('hours'),years:+f.get('years'),discount:+f.get('discount'),maintenance:+f.get('maintenance')};
-  });};
-}
-function showNote(message,error=false){$('calculation-note').textContent=message;$('calculation-note').classList.toggle('error',error);}
-function change(fn){
-  const previous=clone(grid),oldSelection=selected;
-  try{
-    fn(grid);validateGrid(grid);history.push(previous);if(history.length>40)history.shift();placing=false;
-    persist();render();
-  }catch(e){grid=previous;selected=oldSelection;showNote(e.message,true);}
-}
-function xy(e){
-  const point=diagram.createSVGPoint();point.x=e.clientX;point.y=e.clientY;
-  const p=point.matrixTransform(diagram.getScreenCTM().inverse());
-  return {x:Math.max(25,Math.min(975,p.x)),y:Math.max(25,Math.min(535,p.y))};
-}
-function draw(){
-  const positions=new Map(grid.nodes.map(n=>[n.id,n]));
-  const pairKey=l=>[l.from,l.to].sort().join('|');
-  const groups=new Map();for(const l of grid.lines){const k=pairKey(l);groups.set(k,(groups.get(k)||[]).concat(l.id));}
-  let edges='',labels='';
-  for(const l of grid.lines){
-    const a=positions.get(l.from),b=positions.get(l.to),v=result?.lines[l.id];
-    const dx=b.x-a.x,dy=b.y-a.y,len=Math.max(1,Math.hypot(dx,dy)),nx=-dy/len,ny=dx/len;
-    const group=groups.get(pairKey(l)),offset=(group.indexOf(l.id)-(group.length-1)/2)*36;
-    const cx=(a.x+b.x)/2+nx*offset,cy=(a.y+b.y)/2+ny*offset;
-    const path='M '+a.x+' '+a.y+' Q '+cx+' '+cy+' '+b.x+' '+b.y;
-    const reverse='M '+b.x+' '+b.y+' Q '+cx+' '+cy+' '+a.x+' '+a.y;
-    const active=l.enabled,loading=v?.loading??0,flow=v?.flow??0,chosen=selected.kind==='line'&&selected.id===l.id;
-    const color=!active?(l.planned?'#78b8f8':'#536473'):loading>=.9?'#ff8075':Math.abs(flow)>.01?'#4db69f':'#607888';
-    edges+='<g data-edge="'+esc(l.id)+'"><path class="edge-hit" d="'+path+'"/>'+
-      (chosen?'<path d="'+path+'" fill="none" stroke="#d2f7ec" stroke-width="11" opacity=".23"/>':'')+
-      '<path class="edge" d="'+path+'" stroke="'+color+'" stroke-width="'+(active?3+Math.min(1,loading)*4:2)+'" '+
-      (!active?'stroke-dasharray="9 8"':'')+'/>'+
-      (active&&Math.abs(flow)>.01?'<path class="edge flow-line" d="'+(flow>=0?path:reverse)+'" stroke="'+(loading>=.9?'#ffd0c6':'#b3ffe7')+'" stroke-width="3"/>':'')+
-      '</g>';
-    const tx=.25*a.x+.5*cx+.25*b.x,ty=.25*a.y+.5*cy+.25*b.y;
-    const label=active?l.id+' · '+fmt(Math.abs(flow),0)+' / '+fmt(l.capacity,0):l.id+' · '+(l.planned?'후보':'중지');
-    const width=Math.max(72,label.length*8.6+18);
-    labels+='<g class="edge-label" data-edge="'+esc(l.id)+'"><rect x="'+(tx-width/2)+'" y="'+(ty-12)+'" width="'+width+'" height="24" rx="8" '+
-      (chosen?'style="stroke:#66e5c3"':'')+'/><text x="'+tx+'" y="'+ty+'">'+esc(label)+'</text></g>';
+document.addEventListener('input',e=>{
+  const el=e.target;if(el.matches('input[data-state],input[data-post],input[data-draft],input[data-line],input[data-compare]'))updateState(el);
+});
+document.addEventListener('change',e=>{
+  const el=e.target;
+  if(el.matches('[data-process]')&&draft){const p=PROCESSES.find(v=>v.id===el.value);draft.process=p.id;
+    if(p.unit!=null){draft.sourceUnit=p.unit;draft.destUnit=p.unit;}renderEditor();return;}
+  if(el.matches('select[data-state],select[data-draft],select[data-compare]'))updateState(el);
+  if(el.id==='scenario'){state=scenarioState(el.value);state.viewHour=12;result=null;recommendation=null;undo=null;closeEditor();$('recommendation').innerHTML='';renderControls();schedule();}
+  if(el.dataset.enable!==undefined){const r=state.routes.find(r=>r.id===el.dataset.enable);if(r)r.enabled=el.checked;renderRoutes();recommendation=null;$('recommendation').innerHTML='';schedule();}
+  if(el.id==='objective'){state.objective=el.value;recommendation=null;$('recommendation').innerHTML='';}
+  if(el.id==='target'){state.target=num(el.value);recommendation=null;$('recommendation').innerHTML='';}
+});
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button,[data-hour]');if(!b)return;
+  if(b.dataset.mobile){mobilePanel(b.dataset.mobile);return;}
+  if(b.dataset.edit){openEditor(b.dataset.edit);return;}
+  if(b.dataset.inspect!==undefined){showLine(Number(b.dataset.inspect));$('line-info').scrollTop=0;return;}
+  if(b.dataset.pick){pick=b.dataset.pick;renderEditor();return;}
+  if(b.dataset.hour!==undefined){setHour(Number(b.dataset.hour));return;}
+  switch(b.id){
+    case 'precise-mode':mode('precise');break;
+    case 'poster-mode':mode('poster');break;
+    case 'reset':state=scenarioState(state.preset);closeEditor();recommendation=null;undo=null;$('recommendation').innerHTML='';renderControls();schedule();break;
+    case 'add-map':case 'add-side':openEditor();break;
+    case 'close-editor':closeEditor();break;
+    case 'save-route':saveRoute();break;
+    case 'delete-route':state.routes=state.routes.filter(r=>r.id!==editId);closeEditor();renderRoutes();recommendation=null;$('recommendation').innerHTML='';schedule();break;
+    case 'close-line':$('line-info').hidden=true;break;
+    case 'zoom-in':map.scaleBy(1.3);break;
+    case 'zoom-out':map.scaleBy(1/1.3);break;
+    case 'map-home':map.reset();break;
+    case 'play':playing?stop():play();break;
+    case 'method':method();break;
+    case 'help':help();break;
+    case 'compare':openCompare();break;
+    case 'run-compare':requestCompare();break;
+    case 'close-dialog':$('info-dialog').close();break;
+    case 'optimize':
+      clearTimeout(timer);const id=++seq;status('최적화 중');$('recommendation').innerHTML='<p class="hint">시간별 용량과 예산을 계산하고 있습니다.</p>';
+      worker.postMessage({id,kind:'recommend',state:structuredClone(state)});break;
+    case 'apply-rec':
+      if(!recommendation)return;undo=structuredClone(state.routes);state.routes=recommendation.routes.filter(r=>r.cap>1e-6).map(r=>({...r,enabled:true}));
+      renderRoutes();schedule();$('recommendation').innerHTML='<button id="undo-rec" class="full">이전 조합 복원</button>';break;
+    case 'undo-rec':if(undo){state.routes=undo;undo=null;renderRoutes();schedule();$('recommendation').innerHTML='';}break;
+    case 'evaluate':
+      const q=++evaluationSeq;$('evaluation-output').innerHTML='<p class="hint">개별 평가 중입니다.</p>';
+      worker.postMessage({id:q,kind:'evaluate',state:structuredClone(state)});break;
   }
-  const buses=grid.nodes.map(n=>{
-    const v=result?.nodes.find(x=>x.id===n.id),chosen=selected.kind==='node'&&selected.id===n.id;
-    const kind=n.generation>0&&n.demand>0?'M':n.generation>0?'G':n.demand>0?'D':'T';
-    const color=kind==='G'?'#66e5c3':kind==='D'?'#ffad91':kind==='M'?'#bdadff':'#78b8f8';
-    const labelX=Math.max(78,Math.min(922,n.x)),labelY=n.y>490?n.y-42:n.y+42;
-    return '<g class="bus" data-node="'+esc(n.id)+'" tabindex="0" role="button" aria-label="'+esc(n.name)+' 편집">'+
-      (chosen?'<circle cx="'+n.x+'" cy="'+n.y+'" r="27" fill="none" stroke="#66e5c3" stroke-width="2"/>':'')+
-      '<circle cx="'+n.x+'" cy="'+n.y+'" r="20" fill="#122331" stroke="'+color+'" stroke-width="3"/>'+
-      '<text x="'+n.x+'" y="'+(n.y+5)+'" fill="'+color+'" font-size="15" font-weight="800">'+kind+'</text>'+
-      '<text class="bus-name" x="'+labelX+'" y="'+labelY+'">'+esc(n.name)+'</text>'+
-      '<text class="bus-sub" x="'+labelX+'" y="'+(labelY+17)+'">'+esc('발전 '+fmt(v?.generation??0,0)+' · 공급 '+fmt(v?.served??0,0)+' MW')+'</text></g>';
-  }).join('');
-  diagram.innerHTML=edges+labels+buses;
-  diagram.parentElement.classList.toggle('placing',placing);
-  $('place-center').hidden=!placing;
-  $('mode-hint').textContent=placing?'배치할 위치를 배치도에서 선택하세요.':'원은 모선, 선은 송전선입니다. 선택하면 설계 편집에서 값을 바꿀 수 있습니다.';
+});
+function setHour(h){
+  state.viewHour=Math.max(0,Math.min(23,Math.round(h)));renderTime();renderMap();renderChart();
+  if(state.mode==='precise'&&result?.status==='optimal'){
+    const open=[...document.querySelectorAll('#result-body details')].map(d=>d.open);
+    renderAllResults();document.querySelectorAll('#result-body details').forEach((d,i)=>d.open=open[i]||false);
+  }else if(state.mode==='poster')renderPoster();
 }
-function render(){
-  try{
-    if(grid.scenario&&Array.from($('preset').options).some(o=>o.value===grid.scenario))$('preset').value=grid.scenario;
-    $('reference-link').href='./references.html'+(grid.scenario?'?scenario='+encodeURIComponent(grid.scenario):'');
-    result=solveGrid(grid);
-    const base=clone(grid);base.lines.forEach(l=>{if(l.planned)l.enabled=false;});baseline=solveGrid(base);
-    $('metric-served').textContent=mw(result.delivered);$('metric-demand').textContent='전체 수요 '+mw(result.demand);
-    $('metric-unserved').textContent=mw(result.unserved);$('metric-loss').textContent=mw(result.loss);
-    const delta=result.net-baseline.net;
-    $('metric-benefit').textContent=krw(delta);
-    $('metric-benefit').className=delta<-.01?'negative':'positive';
-    const imbalance=Math.abs(result.balance);
-    const busiest=grid.lines.filter(l=>l.enabled&&result.lines[l.id]).sort((a,b)=>result.lines[b.id].loading-result.lines[a.id].loading)[0];
-    const loading=busiest?result.lines[busiest.id].loading:0;
-    $('situation-text').textContent='미공급 '+mw(result.unserved)+' · '+(busiest&&loading>0?
-      '가장 바쁜 선로는 '+lineName(busiest)+' ('+fmt(loading*100)+'%)':'현재 흐르는 선로가 없습니다')+
-      (loading>=.9?' · 용량에 가까운 선로를 살펴보세요.':'.');
-    showNote('발전 '+mw(result.generation)+' = 공급 '+mw(result.delivered)+' + 손실 '+mw(result.loss)+
-      ' · 수지 오차 '+fmt(imbalance,6)+' MW'+(result.lossApproximationExcess>1e-4?
-      ' · 손실 근사에서 추가 손실이 발생해 결과 해석에 주의가 필요합니다.':''),
-      imbalance>1e-4||result.lossApproximationExcess>1e-4);
-    $('line-count').textContent=grid.lines.length+'개 선로';
-    $('line-table').innerHTML=grid.lines.map(l=>{
-      const v=result.lines[l.id],chosen=selected.kind==='line'&&selected.id===l.id;
-      return '<tr class="'+(chosen?'selected-row':'')+'"><td><button type="button" data-edit-line="'+esc(l.id)+'">'+esc(lineName(l))+'</button></td>'+
-        '<td><span class="status-tag '+(l.planned?'planned':'')+'">'+(l.planned?'신설 후보':'기존')+'</span></td>'+
-        '<td>'+mw(l.capacity)+'</td><td>'+mw(Math.abs(v?.flow??0))+'</td><td>'+fmt((v?.loading??0)*100)+'%</td>'+
-        '<td>'+mw(v?.loss??0)+'</td><td><input type="checkbox" data-toggle-line="'+esc(l.id)+'" aria-label="'+esc(lineName(l))+' 사용" '+(l.enabled?'checked':'')+'></td></tr>';
-    }).join('');
-    $('candidates').textContent='설계가 바뀌면 미건설 선로를 다시 평가하세요.';
-    $('undo').disabled=!history.length;draw();renderEditor();renderSettings();
-  }catch(e){showNote(e.message,true);}
+function mobilePanel(name){
+  document.querySelector('.controls').classList.toggle('mobile-open',name==='controls');
+  document.querySelector('.results').classList.toggle('mobile-open',name==='results');
+  document.querySelectorAll('.mobile-tabs button').forEach(b=>b.classList.toggle('selected',b.dataset.mobile===name));
+  if(name==='map'&&matchMedia('(max-width:720px)').matches)window.scrollTo({top:0,behavior:'smooth'});
 }
-diagram.addEventListener('pointerdown',e=>{
-  const bus=e.target.closest('[data-node]'),edge=e.target.closest('[data-edge]');
-  if(placing&&!bus&&!edge){const p=xy(e);placing=false;selected={kind:'newNode',...p};draw();renderEditor();moveTo($('editor'));return;}
-  if(bus){e.preventDefault();const id=bus.dataset.node,n=grid.nodes.find(x=>x.id===id);
-    selected={kind:'node',id};placing=false;drag={id,pointer:e.pointerId,start:xy(e),original:clone(grid),x:n.x,y:n.y,moved:false};
-    diagram.setPointerCapture(e.pointerId);draw();renderEditor();
-  }else if(edge){selected={kind:'line',id:edge.dataset.edge};placing=false;draw();renderEditor();}
-});
-diagram.addEventListener('pointermove',e=>{
-  if(!drag||drag.pointer!==e.pointerId)return;
-  const p=xy(e),dx=p.x-drag.start.x,dy=p.y-drag.start.y,n=grid.nodes.find(x=>x.id===drag.id);
-  if(Math.hypot(dx,dy)>2)drag.moved=true;
-  if(drag.moved){n.x=Math.max(25,Math.min(975,drag.x+dx));n.y=Math.max(25,Math.min(535,drag.y+dy));draw();}
-});
-function endDrag(e){
-  if(!drag||drag.pointer!==e.pointerId)return;
-  if(drag.moved){history.push(drag.original);if(history.length>40)history.shift();persist();$('undo').disabled=false;}
-  drag=null;
-}
-diagram.addEventListener('pointerup',endDrag);diagram.addEventListener('pointercancel',endDrag);
-diagram.addEventListener('keydown',e=>{
-  if(e.key!=='Enter'&&e.key!==' ')return;
-  const n=e.target.closest('[data-node]'),l=e.target.closest('[data-edge]');
-  if(n||l){e.preventDefault();selected=n?{kind:'node',id:n.dataset.node}:{kind:'line',id:l.dataset.edge};placing=false;draw();renderEditor();}
-});
-$('add-node').onclick=()=>{
-  if(grid.nodes.length>=LIMITS.nodes){showNote('모선은 최대 '+LIMITS.nodes+'개까지 배치할 수 있습니다.',true);return;}
-  placing=!placing;selected={kind:'none'};draw();renderEditor();
-};
-$('place-center').onclick=()=>{placing=false;selected={kind:'newNode',x:500,y:280};draw();renderEditor();moveTo($('editor'));};
-$('add-line').onclick=()=>{
-  if(grid.nodes.length<2||grid.lines.length>=LIMITS.lines){showNote('선로 추가에 필요한 모선 또는 선로 수 한도를 확인하세요.',true);return;}
-  placing=false;selected={kind:'newLine'};draw();renderEditor();
-};
-$('line-table').addEventListener('click',e=>{
-  const b=e.target.closest('[data-edit-line]');if(b){selected={kind:'line',id:b.dataset.editLine};draw();renderEditor();}
-});
-$('line-table').addEventListener('change',e=>{
-  const id=e.target.dataset.toggleLine;if(id)change(g=>{g.lines.find(x=>x.id===id).enabled=e.target.checked;selected={kind:'line',id};});
-});
-$('undo').onclick=()=>{if(history.length){grid=history.pop();selected={kind:'node',id:grid.nodes[0].id};placing=false;persist();render();}};
-function loadExample(){const kind=$('preset').value;change(g=>{
-  const next=example(kind);Object.assign(g,next);selected={kind:'line',id:'L11'};
-});}
-$('reset').onclick=()=>{if(confirm('현재 설계를 선택한 예시로 초기화할까요? 되돌리기로 복원할 수 있습니다.'))loadExample();};
-$('preset').onchange=()=>{
-  const previous=grid.scenario??'bottleneck';
-  const customized=JSON.stringify(grid)!==JSON.stringify(example(previous));
-  if(customized&&!confirm('현재 설계를 선택한 예시로 바꿀까요? 되돌리기로 복원할 수 있습니다.')){$('preset').value=previous;return;}
-  loadExample();
-};
-$('export').onclick=()=>{
-  const blob=new Blob([JSON.stringify(grid,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob);
-  const a=document.createElement('a');a.href=url;a.download='virtual-grid-design.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
-};
-$('import').onchange=async e=>{
-  const f=e.target.files[0];if(!f)return;
-  try{if(f.size>1e6)throw Error('설계 파일이 너무 큽니다.');const loaded=validateGrid(JSON.parse(await f.text()));
-    change(g=>{for(const k of Object.keys(g))delete g[k];Object.assign(g,loaded);selected={kind:'node',id:g.nodes[0].id};});
-  }catch(err){showNote('파일 오류 · '+err.message,true);}finally{e.target.value='';}
-};
-$('evaluate').onclick=()=>{
-  const host=$('candidates');host.textContent='후보 선로를 평가하고 있습니다.';
-  requestAnimationFrame(()=>setTimeout(()=>{
-    try{
-      const rows=candidateResults(grid,result);
-      if(!rows.length){host.textContent='평가할 미건설 선로가 없습니다.';return;}
-      host.innerHTML='<div class="candidate-list">'+rows.map(r=>{
-        const l=grid.lines.find(x=>x.id===r.id);
-        return '<div class="candidate"><div><b>'+esc(lineName(l))+'</b><div class="'+(r.benefit>=0?'positive':'negative')+'">연간 순편익 변화 '+krw(r.benefit)+
-          ' · 공급 변화 '+mw(r.service)+'</div></div><button type="button" data-build="'+esc(r.id)+'">건설 적용</button></div>';
-      }).join('')+'</div>';
-    }catch(e){host.textContent=e.message;}
-  },0));
-};
-$('candidates').addEventListener('click',e=>{
-  const b=e.target.closest('[data-build]');if(b)change(g=>{g.lines.find(x=>x.id===b.dataset.build).enabled=true;selected={kind:'line',id:b.dataset.build};});
-});
-render();
+function stop(){playing=false;clearInterval(playTimer);$('play').textContent='▶ 재생';}
+function play(){playing=true;$('play').textContent='Ⅱ 일시정지';playTimer=setInterval(()=>setHour((state.viewHour+1)%24),1800/num($('speed').value));}
+$('hour').addEventListener('input',e=>setHour(Number(e.target.value)));
+$('speed').addEventListener('change',()=>{if(playing){stop();play();}});
+$('chart').addEventListener('click',e=>{const g=e.target.closest('[data-hour]');if(g)setHour(Number(g.dataset.hour));});
+renderControls();renderTime();schedule();
