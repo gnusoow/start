@@ -4,98 +4,108 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#101c2b">
-  <meta name="description" content="국내 송전망 위에서 가상 송전 기술과 경제성을 실험하는 Grid Flow Lab">
-  <title>Grid Flow Lab · 송전망 실험실</title>
+  <meta name="description" content="호남과 수도권의 가상 송전망을 지도에서 실험하는 Grid Flow Lab">
+  <title>Grid Flow Lab · 지도 실험실</title>
   <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./lab-ui.css">
 </head>
 <body>
   <header class="topbar">
     <div class="brand"><span class="brand-mark" aria-hidden="true">ϟ</span><div><strong>Grid Flow Lab</strong><small>가상 송전망 실험실</small></div></div>
     <div class="top-actions">
-      <span class="badge"><i></i> 연구 시뮬레이션</span>
-      <button id="help">사용 안내</button><button id="compare">방식 비교</button><button id="method">계산·자료</button>
+      <button id="restart">↺ 처음으로</button>
+      <button id="open-details">상세 조절</button>
+      <button id="open-ai" class="ai-button">✦ AI 추천</button>
     </div>
   </header>
-  <nav class="mobile-tabs" aria-label="화면 패널">
-    <button data-mobile="controls">조건</button><button data-mobile="map" class="selected">지도</button><button data-mobile="results">손익</button>
-  </nav>
-  <main class="workspace">
-    <aside class="panel controls" aria-label="시뮬레이션 조건">
-      <div class="panel-title"><span class="step">01</span><h2>실험 조건</h2><button class="mobile-close" data-mobile="map">닫기</button></div>
-      <div class="mode-switch" role="group" aria-label="계산 모드">
-        <button id="precise-mode" class="selected">정밀 실험</button><button id="poster-mode">포스터 재현</button>
-      </div>
-      <div id="precise-controls">
-        <label class="field">시나리오<select id="scenario"></select></label>
-        <button id="reset" class="subtle full">시나리오 초기화</button>
-        <details open><summary>지역·기존 송전망</summary>
-          <div id="grid-controls"></div>
-          <details class="nested"><summary>지역별 발전·수요</summary><div id="region-controls"></div></details>
-          <p class="hint">기존 수요는 이전 가능한 부하가 포함된 실험 대상량입니다. 지도 전체의 실측 수요가 아닙니다.</p>
-        </details>
-        <details><summary>시간·경제 조건</summary><div id="money-controls"></div></details>
-        <details open><summary>구축한 가상 송전망 <span id="route-count" class="count">0</span></summary>
-          <div id="route-list"></div>
-          <button id="add-side" class="primary full">＋ 지도에 경로 추가</button>
-        </details>
-      </div>
-      <div id="poster-controls" hidden>
-        <p class="hint">손실과 시간 지연을 생략한 공모전 예시입니다. 정밀 모드와 결과가 다를 수 있습니다.</p>
-        <div id="poster-fields"></div>
-      </div>
-    </aside>
-    <section class="center" aria-label="송전망 지도와 시간대">
-      <div class="map-panel">
-        <div class="map-head"><div><span class="eyebrow">GRID MAP</span><h1>대한민국 송전망</h1></div>
-          <button id="add-map" class="primary">＋ 경로 구축</button>
+  <main class="lab">
+    <div class="experiment-bar"><div><span class="live-dot"></span><strong id="experiment-name">기준 실험</strong><span class="bar-divider"></span><span id="experiment-summary">실험 조건을 선택하세요</span></div><span id="status" class="status">계산 중</span></div>
+    <section class="map-panel" aria-label="호남 수도권 송전망 실험 지도">
+      <div class="map-wrap" id="map-wrap">
+        <canvas id="map" aria-label="송전망 지도. 경로와 지역을 선택하거나 지도를 이동할 수 있습니다."></canvas>
+        <div class="map-kpis" aria-live="polite">
+          <div><small>가상망 잉여 활용</small><strong id="map-used">—</strong></div>
+          <div><small>도달·부하 대체</small><strong id="map-delivered">—</strong></div>
+          <div><small>신규 공급</small><strong id="map-new">—</strong></div>
+          <div><small>연간 순편익</small><strong id="map-net">—</strong></div>
         </div>
-        <div class="map-wrap" id="map-wrap">
-          <canvas id="map" aria-label="송전망 지도. 지역 표시 또는 경로를 선택할 수 있습니다."></canvas>
-          <div class="map-tools"><button id="zoom-in" aria-label="지도 확대">＋</button><button id="zoom-out" aria-label="지도 축소">−</button><button id="map-home" aria-label="지도 초기화">⌂</button></div>
-          <div id="map-note" class="map-note">선로 위치는 모선 연결선 · 흐름은 계산값</div>
-          <section id="editor" class="editor" hidden aria-label="가상 송전망 편집">
-            <div class="editor-head"><strong id="editor-title">가상 송전망 구축</strong><button id="close-editor" aria-label="편집 닫기">×</button></div>
-            <div id="editor-body"></div><div id="editor-preview" class="preview"></div>
-            <div class="editor-actions"><button id="save-route" class="primary">적용</button><button id="delete-route" class="danger" hidden>삭제</button></div>
-          </section>
-          <section id="line-info" class="editor line-info" hidden>
-            <div class="editor-head"><strong>선로·모선 정보</strong><button id="close-line" aria-label="정보 닫기">×</button></div>
-            <div id="line-body"></div>
-          </section>
-        </div>
-        <div class="legend">
-          <span><i class="dot blue"></i> 물리 송전</span><span><i class="dot green"></i> 재생 전력</span>
-          <span><i class="dot orange"></i> 용량 근접</span><span><i class="dot red"></i> 병목</span>
-          <span><i class="dot gray"></i> 증분 흐름 없음</span><span>┄ 권역 한도 안내</span><span>▲ 발전 모선</span>
-        </div>
-        <div id="route-legend" class="route-legend"></div>
+        <div class="map-tools"><button id="zoom-in" aria-label="지도 확대">＋</button><button id="zoom-out" aria-label="지도 축소">−</button><button id="map-home" aria-label="호남 수도권 중심으로">⌂</button></div>
+        <div class="map-note">선택 가능한 경로는 점선으로 표시 · 지도는 선형 근사</div>
       </div>
-      <section class="panel timeline">
-        <div class="timeline-head"><div><span class="eyebrow">24 HOURS</span><h2>시간대별 흐름</h2></div>
-          <div class="timeline-actions"><button id="play">▶ 재생</button><select id="speed" aria-label="재생 속도"><option value="1">1배</option><option value="2">2배</option><option value="4">4배</option></select></div>
-        </div>
-        <div id="chart" class="chart" aria-label="시간별 잉여 및 신규 공급량 그래프"></div>
-        <div class="time-control"><strong id="time-label">12:00</strong><input id="hour" type="range" min="0" max="23" value="12" aria-label="시뮬레이션 시간"></div>
-        <div class="chart-legend"><span><i class="dot gray"></i> 기준 잉여</span><span><i class="dot green"></i> 잔여 출력제어</span><span><i class="dot blue"></i> 신규 공급</span></div>
-      </section>
+      <div class="technology-tray">
+        <div class="tray-head"><div><span class="eyebrow">VIRTUAL LINKS</span><h2>가상 송전망 적용</h2></div><span>기술을 누르면 바로 적용됩니다</span></div>
+        <div id="tech-choices" class="tech-choices"></div>
+        <div id="active-routes" class="active-routes"></div>
+      </div>
     </section>
-    <aside class="panel results" aria-label="실시간 결과">
-      <div class="panel-title"><span class="step">02</span><h2>실시간 결과</h2><span id="status" class="status">계산 중</span><button class="mobile-close" data-mobile="map">닫기</button></div>
-      <div id="result-body" aria-live="polite"></div>
-      <div id="optimizer">
-        <h3>자동 조합 추천</h3>
-        <label class="field">최적화 목표<select id="objective">
-          <option value="npv">순현재가치 최대</option><option value="annual">연간 순편익 최대</option>
-          <option value="new">신규 공급량 최대</option><option value="target">목표 공급량 투자비 최소</option>
-          <option value="surplus">호남 잉여 활용 최대</option><option value="congestion">선택 구간 혼잡 최소</option>
-        </select></label>
-        <label class="field">목표 신규 공급 <span>GWh/년</span><input id="target" type="number" min="0" step="1" value="10"></label>
-        <button id="optimize" class="primary full">최적 조합 계산</button>
-        <div id="recommendation"></div>
+    <section class="panel timeline">
+      <div class="timeline-head"><div><span class="eyebrow">24 HOURS</span><h2>시간대별 흐름</h2></div>
+        <div class="timeline-actions"><button id="play">▶ 재생</button><select id="speed" aria-label="재생 속도"><option value="1">1배</option><option value="2">2배</option><option value="4">4배</option></select></div>
       </div>
-    </aside>
+      <div id="chart" class="chart" aria-label="시간별 잉여 및 신규 공급량 그래프"></div>
+      <div class="time-control"><strong id="time-label">12:00</strong><input id="hour" type="range" min="0" max="23" value="12" aria-label="시뮬레이션 시간"></div>
+      <div class="chart-legend"><span><i class="dot gray"></i> 기준 잉여</span><span><i class="dot green"></i> 잔여 출력제어</span><span><i class="dot blue"></i> 신규 공급</span></div>
+    </section>
+    <div class="bottom-actions"><button id="open-results" class="primary">결과 보기</button><button id="compare">방식 비교</button><button id="method">계산·자료</button><button id="help">사용 안내</button></div>
   </main>
+  <dialog id="setup-dialog" class="setup-dialog">
+    <div class="dialog-head"><div><span class="eyebrow">EXPERIMENT SETUP</span><h2>실험 조건 선택</h2></div><button id="close-setup" aria-label="조건 선택 닫기" hidden>×</button></div>
+    <p class="dialog-intro">조건을 고르면 호남–수도권 지도에서 바로 실험할 수 있습니다.</p>
+    <div id="preset-cards" class="preset-cards"></div>
+    <label class="field">다른 시나리오<select id="quick-scenario"></select></label>
+    <details><summary>핵심 수치 직접 조절</summary>
+      <div class="quick-fields">
+        <label class="field">호남 잉여전력 <span>MW</span><input id="quick-surplus" type="number" min="0" step="1"></label>
+        <label class="field">기존 송전 한도 <span>MW</span><input id="quick-corridor" type="number" min="0" step="1"></label>
+        <label class="field">수도권 신규 수요 <span>MW</span><input id="quick-demand" type="number" min="0" step="1"></label>
+      </div>
+    </details>
+    <p class="hint">실험 수치는 가상 시나리오입니다. 적용 후에도 상세 조절에서 변경할 수 있습니다.</p>
+    <button id="start-experiment" class="primary full">지도에서 실험 시작</button>
+  </dialog>
+  <dialog id="tech-dialog" class="tech-dialog">
+    <div class="dialog-head"><div><span class="eyebrow">HOW IT WORKS</span><h2 id="tech-title"></h2></div><button id="close-tech" aria-label="원리 설명 닫기">×</button></div>
+    <div id="tech-explain"></div>
+    <div id="tech-effect" class="preview"></div>
+    <div class="editor-actions"><button id="tech-edit">용량·상세 수정</button><button id="tech-remove" class="danger">적용 취소</button><button id="tech-done" class="primary">지도 보기</button></div>
+  </dialog>
+  <dialog id="details-dialog">
+    <div class="dialog-head"><h2>상세 조절</h2><button id="close-details" aria-label="상세 조절 닫기">×</button></div>
+    <p class="dialog-intro">기본값으로도 실험할 수 있습니다. 필요한 조건만 수정하세요.</p>
+    <div class="mode-switch"><button id="precise-mode" class="selected">정밀 실험</button><button id="poster-mode">포스터 재현</button></div>
+    <div id="precise-controls">
+      <label class="field">시나리오<select id="scenario"></select></label>
+      <button id="reset" class="subtle full">시나리오 초기화</button>
+      <details><summary>지역·기존 송전망</summary><div id="grid-controls"></div>
+        <details class="nested"><summary>지역별 발전·수요</summary><div id="region-controls"></div></details>
+      </details>
+      <details><summary>시간·경제 조건</summary><div id="money-controls"></div></details>
+      <details open><summary>적용한 가상 송전망 <span id="route-count" class="count">0</span></summary><div id="route-list"></div></details>
+    </div>
+    <div id="poster-controls" hidden><p class="hint">손실과 시간 지연을 생략한 포스터 예시입니다.</p><div id="poster-fields"></div></div>
+    <button id="details-done" class="primary full">지도에 반영하고 닫기</button>
+  </dialog>
+  <dialog id="results-dialog">
+    <div class="dialog-head"><h2>실험 결과</h2><button id="close-results" aria-label="결과 닫기">×</button></div>
+    <div id="result-body"></div>
+  </dialog>
+  <dialog id="ai-dialog">
+    <div class="dialog-head"><h2>AI 조합 추천</h2><button id="close-ai" aria-label="추천 닫기">×</button></div>
+    <p class="dialog-intro">현재 조건에서 순현재가치를 최대화하는 조합을 계산합니다. 예산과 시간별 계통 제약을 적용합니다.</p>
+    <div id="optimizer">
+      <label class="field">추천 목표<select id="objective"><option value="npv">순현재가치 최대</option><option value="annual">연간 순편익 최대</option><option value="new">신규 공급량 최대</option><option value="target">목표 공급량 투자비 최소</option><option value="surplus">잉여 활용 최대</option><option value="congestion">혼잡 최소</option></select></label>
+      <label class="field">목표 신규 공급 <span>GWh/년</span><input id="target" type="number" min="0" value="10"></label>
+      <button id="optimize" class="primary full">다시 추천 계산</button><div id="recommendation"></div>
+    </div>
+  </dialog>
+  <dialog id="editor" class="editor" hidden>
+    <div class="editor-head"><strong id="editor-title">가상 송전망 수정</strong><button id="close-editor" aria-label="편집 닫기">×</button></div>
+    <div id="editor-body"></div><div id="editor-preview" class="preview"></div>
+    <div class="editor-actions"><button id="save-route" class="primary">적용</button><button id="delete-route" class="danger" hidden>삭제</button></div>
+  </dialog>
+  <dialog id="line-info" class="line-info" hidden><div class="editor-head"><strong>선로·모선 정보</strong><button id="close-line" aria-label="정보 닫기">×</button></div><div id="line-body"></div></dialog>
   <dialog id="info-dialog"><div class="dialog-head"><h2 id="dialog-title"></h2><button id="close-dialog" aria-label="닫기">×</button></div><div id="dialog-body"></div></dialog>
+  <div id="route-legend" hidden></div>
   <script type="module" src="./app.js"></script>
 </body>
 </html>

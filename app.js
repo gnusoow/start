@@ -23,13 +23,16 @@ const row=(a,b)=>'<div class="result-row"><span>'+esc(a)+'</span><b>'+esc(b)+'</
 const metric=(a,b,u='')=>'<div class="metric"><small>'+esc(a)+'</small><strong>'+esc(b)+' <span class="unit">'+esc(u)+'</span></strong></div>';
 let state=defaultState(),post={surplus:100,hours:4,days:200,compute:30,industry:20,newMW:30,value:400,capex:200,opex:25,years:10,discount:6};
 let result=null,shown=null,draft=null,editId=null,pick='origin',recommendation=null,undo=null,seq=0,timer=0,playing=false,playTimer=0,compareSeq=0;
+let recSeq=0,setupState=null,setupPreset='poster',explaining=null,hasStarted=false;
 let compareOptions={lineMW:50,lineCost:8,lineOM:.03,lead:5,essMW:30,essMWh:120,essCost:9};
 const worker=new Worker(new URL('./worker.js',import.meta.url),{type:'module'});
-const map=new GridMap($('map'),{region:chooseRegion,route:id=>{if(state.mode==='precise')openEditor(id);},line:showLine,bus:showBus,
+const map=new GridMap($('map'),{region:chooseRegion,route:id=>{if(state.mode==='precise')explainRoute(id);},tech:quickApply,line:showLine,bus:showBus,
   corridor:c=>showDialog('권역 송전 구간',row('구간',state.origin+' → '+state.dest)+row('현재 송전',unit(c.flow,'MW'))+
     row('가용 한도',unit(c.cap,'MW'))+'<p>점선은 권역 간 흐름 안내입니다. 실제 개별 선로는 지도에서 선택해 확인하세요.</p>')});
 function status(text){$('status').textContent=text;}
 function schedule(){
+  recSeq++;recommendation=null;
+  renderQuickControls();
   if(state.mode==='poster'){renderPoster();return;}
   clearTimeout(timer);const id=++seq;status('계산 중');
   timer=setTimeout(()=>worker.postMessage({id,kind:'simulate',state:structuredClone(state)}),140);
@@ -37,15 +40,19 @@ function schedule(){
 worker.onmessage=({data:m})=>{
   if(m.kind==='evaluate')return;
   if(m.kind==='compare'){if(m.id===compareSeq)renderComparison(m.result,m.error);return;}
+  if(m.kind==='recommend'){
+    if(m.id!==recSeq)return;
+    if(m.error||m.result?.status!=='optimal'){$('recommendation').innerHTML='<p class="warn">'+esc(m.error||m.result?.message||'추천을 계산할 수 없습니다.')+'</p>';return;}
+    recommendation=m.result;renderRecommendation();return;
+  }
   if(m.id!==seq)return;
   if(m.error||m.result?.status!=='optimal'){
     status('계산 확인');$('result-body').innerHTML='<div class="warn">'+esc(m.error||m.result?.message||'계산할 수 없습니다.')+'</div>';
     return;
   }
-  if(m.kind==='recommend'){
-    recommendation=m.result;status('계산 완료');renderRecommendation();return;
-  }
   result=m.result;shown=structuredClone(state);status('계산 완료');renderAllResults();
+  updateMapSummary();
+  if($('tech-dialog').open)fillTechEffect();
 };
 worker.onerror=()=>{status('계산 오류');$('result-body').innerHTML='<div class="warn">계산 모듈을 불러오지 못했습니다. 페이지를 새로고침해 주세요.</div>';};
 function renderControls(){
@@ -82,7 +89,8 @@ function mode(mode){
   state.mode=mode;closeEditor();$('line-info').hidden=true;stop();
   $('precise-mode').classList.toggle('selected',mode==='precise');$('poster-mode').classList.toggle('selected',mode==='poster');
   $('precise-controls').hidden=mode!=='precise';$('poster-controls').hidden=mode!=='poster';
-  $('add-map').hidden=mode==='poster';$('optimizer').hidden=mode==='poster';$('compare').hidden=mode==='poster';
+  $('optimizer').hidden=mode==='poster';$('compare').hidden=mode==='poster';
+  renderQuickControls();
   if(mode==='poster'){seq++;renderPosterFields();renderPoster();}else{renderControls();schedule();}
 }
 const posterFields=[['잉여전력','surplus','MW'],['일일 발생시간','hours','h'],['연간 발생일','days','일'],['디지털 연산','compute','MW'],['산업 중간재','industry','MW'],['신규 가동 용량','newMW','MW'],['경제적 기회가치','value','원/kWh'],['초기 투자비','capex','억 원'],['연간 운영비','opex','억 원'],['분석 기간','years','년'],['할인율','discount','%']];
@@ -109,7 +117,7 @@ function renderPoster(){
     '<p class="hint">시간 지연과 손실을 생략한 예시입니다. 지도 흐름은 단순화된 설명용입니다.</p>';
   status('포스터 계산');
 }
-function renderMap(){if(shown&&result)map.set(shown,result,num(state.viewHour));}
+function renderMap(){if(shown&&result)map.set(shown,result,num(state.viewHour));updateMapSummary();}
 function renderTime(){
   $('hour').value=state.viewHour;$('time-label').textContent=String(state.viewHour).padStart(2,'0')+':00';
 }
@@ -165,9 +173,9 @@ function openEditor(id=null){
   mobilePanel('map');
   const existing=state.routes.find(r=>r.id===id);editId=existing?.id||null;
   draft=existing?structuredClone(existing):makeRoute('compute',state.origin,state.dest,30);pick='origin';
-  $('line-info').hidden=true;$('editor').hidden=false;renderEditor();
+  closeLineInfo();$('editor').hidden=false;renderEditor();if(!$('editor').open)$('editor').showModal();
 }
-function closeEditor(){draft=null;editId=null;$('editor').hidden=true;}
+function closeEditor(){draft=null;editId=null;if($('editor').open)$('editor').close();$('editor').hidden=true;}
 function renderEditor(){
   if(!draft)return;
   $('editor-title').textContent=editId?'가상 송전망 수정':'가상 송전망 구축';
@@ -175,7 +183,6 @@ function renderEditor(){
   $('editor-body').innerHTML='<label class="field">1 · 기술 선택<select data-draft="type">'+TYPES.map(v=>'<option value="'+v.id+'" '+(v.id===draft.type?'selected':'')+'>'+esc(v.name)+'</option>').join('')+'</select></label>'+
     '<p class="hint">'+esc(t.description)+'</p>'+selectField('2 · 출발 권역','origin',draft.origin,REGIONS,'draft')+
     selectField('3 · 목적 권역','dest',draft.dest,REGIONS,'draft')+
-    '<div class="editor-actions"><button data-pick="origin" class="'+(pick==='origin'?'primary':'')+'">지도에서 출발</button><button data-pick="dest" class="'+(pick==='dest'?'primary':'')+'">지도에서 목적</button></div>'+
     field('4 · 구축 용량','cap',draft.cap,'MW',.1,0,null,'draft')+
     field('최적화 구축 상한','maxCap',draft.maxCap??100,'MW',.1,0,null,'draft')+
     '<details open><summary>5 · 기존 자원·투자</summary>'+
@@ -200,12 +207,13 @@ function saveRoute(){
 }
 function showLine(i,l){
   mobilePanel('map');
-  $('editor').hidden=true;draft=null;const e=GRID.edges[i];$('line-info').hidden=false;
+  closeEditor();const e=GRID.edges[i];$('line-info').hidden=false;
   const info=lineSnapshot(i,result?.hours?.[state.viewHour]?.flows||[],state);
   $('line-body').innerHTML='<h3>'+esc(e[3])+'</h3>'+row('모선',GRID.buses[e[0]][0]+' ↔ '+GRID.buses[e[1]][0])+
     row('정격',unit(info.rating,'MW'))+row('현재 모델 조류',unit(info.flow,'MW'))+row('정격 대비 부하율',unit(info.load*100,'%',1))+
     '<label class="field">이 선로 여유 사용률 <span>%</span><input type="number" min="0" max="100" data-line="'+i+'" value="'+esc(state.lineOverrides[i]??state.availability)+'"></label>'+
     '<p class="hint">기준 조류는 과거 모델에서 가져온 추정치에 반영률을 적용한 값입니다.</p>';
+  if(!$('line-info').open)$('line-info').showModal();
 }
 function showBus(i,plant){
   const b=GRID.buses[i],connected=GRID.edges.filter(e=>e[0]===i||e[1]===i);
@@ -279,10 +287,10 @@ function method(){
 }
 function help(){
   showDialog('처음 사용하는 방법',`
-    <h3>1 · 기준 상태 살펴보기</h3><p>왼쪽에서 시나리오를 선택하고 아래 시간 막대를 움직여 잉여와 병목이 발생하는 시간을 확인하세요. 지역 이름과 선로를 누르면 상세 정보를 볼 수 있습니다.</p>
-    <h3>2 · 경로 직접 구축</h3><p>지도 위 경로 구축을 누르세요. 기술을 고르고 출발·목적 권역을 지도에서 선택한 뒤 용량과 기존 유휴 자원을 설정하세요. 여러 경로를 동시에 추가할 수 있습니다.</p>
-    <h3>3 · 손익과 추천 비교</h3><p>오른쪽에서 현재 공급량과 연간 손익을 확인하세요. 최적 조합 계산 후 지도에 적용하면 추천 경로가 생성됩니다. 방식 비교에서 송전망 증설과 ESS도 비교할 수 있습니다.</p>
-    <h3>4 · 포스터 재현</h3><p>왼쪽의 포스터 재현을 선택하면 100MW·4시간·200일 예시를 간단한 식으로 확인할 수 있습니다. 정밀 실험은 시간 지연과 효율, 선로 제약을 별도로 적용합니다.</p>
+    <h3>1 · 조건 선택</h3><p>처음 뜨는 창에서 시나리오를 고르세요. 핵심 수치도 선택적으로 바꿀 수 있습니다. 처음으로 버튼으로 새 실험을 시작합니다.</p>
+    <h3>2 · 지도에서 적용</h3><p>지도 아래의 기술을 누르면 기본 용량으로 즉시 적용되고 작동 원리가 열립니다. 적용 경로를 다시 눌러 용량을 수정하거나 취소할 수 있습니다.</p>
+    <h3>3 · 추천과 결과</h3><p>상단 AI 추천에서 현재 조건의 최적 조합을 계산하고 지도에 적용하세요. 지도 위 수치와 아래 결과 보기에서 공급량과 손익을 확인합니다.</p>
+    <h3>4 · 세부 실험</h3><p>상세 조절에서 지역별 수요, 비용과 시간을 바꾸거나 포스터 재현 모드를 선택하세요. 지도 아래 시간 막대로 시간별 흐름을 확인할 수 있습니다.</p>
     <p>자료의 근거와 계산식은 상단 계산·자료에서 확인하세요.</p>
     <h3>공개 사이트 접속</h3><img src="./grid-flow-lab-qr.svg" alt="공개 사이트 접속 QR 코드" width="150" height="150">
     <p><a href="https://grid-flow-lab.xoxo0511.chatgpt.site" target="_blank" rel="noopener">Grid Flow Lab 공개 사이트</a></p>
@@ -362,11 +370,10 @@ document.addEventListener('click',e=>{
     case 'run-compare':requestCompare();break;
     case 'close-dialog':$('info-dialog').close();break;
     case 'optimize':
-      clearTimeout(timer);const id=++seq;status('최적화 중');$('recommendation').innerHTML='<p class="hint">시간별 용량과 예산을 계산하고 있습니다.</p>';
-      worker.postMessage({id,kind:'recommend',state:structuredClone(state)});break;
+      requestRecommendation();break;
     case 'apply-rec':
       if(!recommendation)return;undo=structuredClone(state.routes);state.routes=recommendation.routes.filter(r=>r.cap>1e-6).map(r=>({...r,enabled:true}));
-      renderRoutes();schedule();$('recommendation').innerHTML='<button id="undo-rec" class="full">이전 조합 복원</button>';break;
+      closeDialog('ai-dialog');renderRoutes();schedule();$('recommendation').innerHTML='<button id="undo-rec" class="full">이전 조합 복원</button>';break;
     case 'undo-rec':if(undo){state.routes=undo;undo=null;renderRoutes();schedule();$('recommendation').innerHTML='';}break;
     case 'evaluate':
       const q=++evaluationSeq;$('evaluation-output').innerHTML='<p class="hint">개별 평가 중입니다.</p>';
@@ -381,9 +388,6 @@ function setHour(h){
   }else if(state.mode==='poster')renderPoster();
 }
 function mobilePanel(name){
-  document.querySelector('.controls').classList.toggle('mobile-open',name==='controls');
-  document.querySelector('.results').classList.toggle('mobile-open',name==='results');
-  document.querySelectorAll('.mobile-tabs button').forEach(b=>b.classList.toggle('selected',b.dataset.mobile===name));
   if(name==='map'&&matchMedia('(max-width:720px)').matches)window.scrollTo({top:0,behavior:'smooth'});
 }
 function stop(){playing=false;clearInterval(playTimer);$('play').textContent='▶ 재생';}
@@ -391,4 +395,123 @@ function play(){playing=true;$('play').textContent='Ⅱ 일시정지';playTimer=
 $('hour').addEventListener('input',e=>setHour(Number(e.target.value)));
 $('speed').addEventListener('change',()=>{if(playing){stop();play();}});
 $('chart').addEventListener('click',e=>{const g=e.target.closest('[data-hour]');if(g)setHour(Number(g.dataset.hour));});
-renderControls();renderTime();schedule();
+
+const STORIES={
+  compute:{steps:['호남 유휴 서버','연산 실행','결과 데이터 전송','수도권 연산 대체'],icons:['▣','▦','⋯','▣'],text:'이전 가능한 연산을 호남에서 실행합니다. 결과가 도착하면 수도권에서 같은 연산에 쓰던 전력 부하를 줄입니다.'},
+  industry:{steps:['호남 잉여전력','중간재 생산','화물 운송','수도권 공정 대체'],icons:['ϟ','▤','▰','▥'],text:'호남의 유휴 공정에서 중간재를 생산해 운송합니다. 도착 후 실제로 대체한 공정만 수도권 부하 감소에 반영합니다.'},
+  logistics:{steps:['호남 충전','차량 운송','수도권 도착','배터리 방전'],icons:['ϟ','▰','◷','▥'],text:'기존 물류 차량의 배터리를 충전해 운송합니다. 주행 소모와 예비 충전량을 제외하고 도착 후 방전합니다.'},
+  thermal:{steps:['호남 전력','냉열·열 생산','저장·운송','수도권 냉난방 대체'],icons:['ϟ','❄','▰','♨'],text:'호남에서 만든 열·냉열을 저장하고 운송합니다. 열손실과 설비 효율을 반영해 수도권의 냉난방 전력 소비를 대체합니다.'},
+  swap:{steps:['수도권 부하 확인','호남 공정 이전','계통 여유 검증','신규 수요 공급'],icons:['▥','⇄','ϟ','▣'],text:'이전 가능한 산업 부하를 호남 설비로 옮깁니다. 실제 송전 제약을 통과한 여유만 신규 시설에 배분합니다.'},
+  battery:{steps:['호남 잉여 충전','배터리 저장','필요 시간 방전','계통 또는 운송'],icons:['ϟ','▥','◷','⇄'],text:'유휴 배터리에 충전한 뒤 필요한 시간에 방전합니다. 수도권 공급에는 송전 여유 또는 물리적 운송이 필요합니다.'}
+};
+const quickCaps={compute:20,industry:15,logistics:5,thermal:8,swap:15,battery:10};
+function updateMapSummary(){
+  const h=result?.hours?.[state.viewHour];
+  if(!h)return;
+  const input=(h.inputs||[]).reduce((a,b)=>a+b,0);
+  $('map-used').textContent=unit(input,'MW');
+  $('map-delivered').textContent=unit(h.shifted||0,'MW');
+  $('map-new').textContent=unit(h.newMW||0,'MW');
+  const net=state.mode==='poster'?poster(post).net:result.net;
+  $('map-net').textContent=won(net);
+  $('map-net').classList.toggle('negative',net<0);
+  $('experiment-name').textContent=state.mode==='poster'?'포스터 재현':(featured.find(v=>v[0]===state.preset)?.[1]||SCENARIOS.find(v=>v[0]===state.preset)?.[1]||'사용자 실험');
+  $('experiment-summary').textContent=state.origin+' → '+state.dest+' · '+String(state.viewHour).padStart(2,'0')+':00';
+}
+function renderQuickControls(){
+  const precise=state.mode==='precise';
+  document.querySelector('.technology-tray').hidden=!precise;
+  $('open-ai').disabled=!precise;
+  $('tech-choices').innerHTML=TYPES.map(t=>{
+    const active=state.routes.some(r=>r.type===t.id&&r.origin===state.origin&&r.dest===state.dest&&r.enabled!==false);
+    return '<button class="tech-choice '+(active?'active':'')+'" data-tech="'+t.id+'" style="--tech:'+t.color+'"><span class="tech-icon">'+t.icon+'</span><span>'+esc(t.name)+'</span><small>'+(active?'적용 중':'바로 적용')+'</small></button>';
+  }).join('');
+  $('active-routes').innerHTML=state.routes.filter(r=>r.enabled!==false).map(r=>{
+    const t=TYPES.find(t=>t.id===r.type);
+    return '<button class="route-pill" data-explain="'+esc(r.id)+'"><i class="dot" style="background:'+t.color+'"></i>'+esc(t.name)+' '+fmt(r.cap)+' MW</button>';
+  }).join('');
+}
+function quickApply(type){
+  if(state.mode!=='precise')return;
+  const prior=state.routes.find(r=>r.type===type&&r.origin===state.origin&&r.dest===state.dest&&r.enabled!==false);
+  if(prior){explainRoute(prior.id);return;}
+  const route=makeRoute(type,state.origin,state.dest,quickCaps[type]||10);
+  state.routes.push(route);renderRoutes();schedule();explainRoute(route.id);
+}
+function explainRoute(id){
+  const r=state.routes.find(v=>v.id===id);if(!r)return;
+  const t=TYPES.find(v=>v.id===r.type),story=STORIES[r.type];explaining=id;
+  $('tech-title').textContent=t.name+' 작동 원리';
+  $('tech-explain').innerHTML='<p class="dialog-intro">'+esc(story.text)+'</p><div class="story-flow" style="--tech:'+t.color+'">'+
+    story.steps.map((s,i)=>'<div class="story-node"><b>'+story.icons[i]+'</b><span>'+esc(s)+'</span></div>').join('')+
+    '<i class="story-packet" aria-hidden="true"></i></div><p class="hint">'+esc(r.origin)+' → '+esc(r.dest)+' · 설정 용량 '+unit(r.cap,'MW')+'</p>';
+  $('tech-effect').textContent='시간별 효과를 계산하고 있습니다.';
+  fillTechEffect();
+  if(!$('tech-dialog').open)$('tech-dialog').showModal();
+}
+function fillTechEffect(){
+  if(!explaining||!$('tech-dialog').open&& !$('tech-title').textContent)return;
+  const i=result?.routes?.findIndex(r=>r.id===explaining)??-1,h=result?.hours?.[state.viewHour];
+  if(i<0||!h){$('tech-effect').textContent='적용 결과를 계산하고 있습니다.';return;}
+  $('tech-effect').innerHTML='<b>현재 시간의 계산 결과</b>'+row('출발지 투입',unit(h.inputs[i]||0,'MW'))+
+    row('도달·대체',unit((h.outputs[i]||0)+(h.discharge?.[i]||0), 'MW'))+
+    '<p class="hint">지연과 계통 제약으로 지금은 0일 수 있습니다. 지도 아래 시간 막대로 확인하세요.</p>';
+}
+function openDialog(id){const d=$(id);if(!d.open)d.showModal();}
+function closeDialog(id){const d=$(id);if(d.open)d.close();}
+const featured=[['poster','기준 실험','호남 잉여와 수도권 공급 제약'],['surplus','잉여전력 증가','재생 발전이 늘어나는 상황'],
+  ['demand','수도권 수요 급증','신규 데이터센터 수요 확대'],['delay','송전망 건설 지연','기존 선로 여유 감소'],['budget','예산 제한','투자비를 제한한 실험']];
+function selectPreset(id){
+  setupPreset=id;setupState=scenarioState(id);setupState.routes=[];setupState.mode='precise';
+  $('quick-scenario').value=id;
+  const a=setupState.regions[setupState.origin];
+  $('quick-surplus').value=Math.max(0,a.renew+a.firm-a.local);
+  $('quick-corridor').value=setupState.corridor;
+  $('quick-demand').value=setupState.regions[setupState.dest].new;
+  document.querySelectorAll('[data-preset]').forEach(b=>{const on=b.dataset.preset===id;b.classList.toggle('selected',on);b.setAttribute('aria-pressed',String(on));});
+}
+function openSetup(first=false){
+  stop();closeEditor();closeLineInfo();
+  $('quick-scenario').innerHTML=SCENARIOS.map(([id,n])=>'<option value="'+id+'">'+esc(n)+'</option>').join('');
+  $('preset-cards').innerHTML=featured.map(([id,n,d])=>'<button class="preset-card" data-preset="'+id+'"><b>'+esc(n)+'</b><small>'+esc(d)+'</small></button>').join('');
+  selectPreset(hasStarted?state.preset:'poster');
+  $('close-setup').hidden=!hasStarted;
+  openDialog('setup-dialog');
+}
+function closeLineInfo(){if($('line-info').open)$('line-info').close();$('line-info').hidden=true;}
+function startExperiment(){
+  if(!setupState)return;
+  const a=setupState.regions[setupState.origin],surplus=num($('quick-surplus').value);
+  a.renew=Math.max(0,a.local+surplus-a.firm);
+  setupState.corridor=num($('quick-corridor').value);
+  setupState.regions[setupState.dest].new=num($('quick-demand').value);
+  state=structuredClone(setupState);state.viewHour=12;state.mode='precise';state.routes=[];
+  result=null;shown=null;recommendation=null;undo=null;explaining=null;hasStarted=true;
+  closeDialog('setup-dialog');mode('precise');renderQuickControls();map.reset();schedule();
+}
+function requestRecommendation(){
+  recSeq++;recommendation=null;
+  $('recommendation').innerHTML='<p class="hint">현재 조건의 최적 조합을 계산하고 있습니다.</p>';
+  worker.postMessage({id:recSeq,kind:'recommend',state:structuredClone(state)});
+}
+$('preset-cards').addEventListener('click',e=>{const b=e.target.closest('[data-preset]');if(b)selectPreset(b.dataset.preset);});
+$('quick-scenario').addEventListener('change',e=>selectPreset(e.target.value));
+$('start-experiment').addEventListener('click',startExperiment);
+$('restart').addEventListener('click',()=>openSetup());
+$('close-setup').addEventListener('click',()=>closeDialog('setup-dialog'));
+$('setup-dialog').addEventListener('cancel',e=>{if(!hasStarted)e.preventDefault();});
+$('open-details').addEventListener('click',()=>{renderControls();openDialog('details-dialog');});
+for(const id of ['close-details','details-done'])$(id).addEventListener('click',()=>closeDialog('details-dialog'));
+$('open-results').addEventListener('click',()=>openDialog('results-dialog'));
+$('close-results').addEventListener('click',()=>closeDialog('results-dialog'));
+$('open-ai').addEventListener('click',()=>{if(state.mode==='precise'){openDialog('ai-dialog');requestRecommendation();}});
+$('close-ai').addEventListener('click',()=>closeDialog('ai-dialog'));
+$('tech-choices').addEventListener('click',e=>{const b=e.target.closest('[data-tech]');if(b)quickApply(b.dataset.tech);});
+$('active-routes').addEventListener('click',e=>{const b=e.target.closest('[data-explain]');if(b)explainRoute(b.dataset.explain);});
+for(const id of ['close-tech','tech-done'])$(id).addEventListener('click',()=>closeDialog('tech-dialog'));
+$('tech-edit').addEventListener('click',()=>{const id=explaining;closeDialog('tech-dialog');openEditor(id);});
+$('tech-remove').addEventListener('click',()=>{state.routes=state.routes.filter(r=>r.id!==explaining);closeDialog('tech-dialog');explaining=null;renderRoutes();schedule();});
+$('close-line').addEventListener('click',closeLineInfo);
+$('editor').addEventListener('cancel',e=>{e.preventDefault();closeEditor();});
+$('line-info').addEventListener('cancel',e=>{e.preventDefault();closeLineInfo();});
+renderControls();renderTime();renderQuickControls();schedule();openSetup(true);

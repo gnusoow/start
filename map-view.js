@@ -11,7 +11,7 @@ const control=(a,b,k)=>{const dx=b[0]-a[0],dy=b[1]-a[1],n=Math.hypot(dx,dy)||1;r
 export class GridMap{
   constructor(canvas,callbacks={}){
     this.canvas=canvas;this.ctx=canvas.getContext('2d');this.bg=document.createElement('canvas');this.bctx=this.bg.getContext('2d');
-    this.cb=callbacks;this.zoom=1;this.pan=[0,0];this.lines=[];this.arcs=[];this.last=0;this.result=null;this.state=null;this.hour=12;this.dpr=1;
+    this.cb=callbacks;this.zoom=1;this.pan=[0,0];this.lines=[];this.arcs=[];this.ghosts=[];this.last=0;this.result=null;this.state=null;this.hour=12;this.dpr=1;
     new ResizeObserver(()=>this.resize()).observe(canvas);this.resize();
     canvas.addEventListener('pointerdown',e=>{this.drag={x:e.clientX,y:e.clientY,pan:[...this.pan],moved:false};canvas.setPointerCapture(e.pointerId);});
     canvas.addEventListener('pointermove',e=>{if(!this.drag)return;const dx=e.clientX-this.drag.x,dy=e.clientY-this.drag.y;if(Math.hypot(dx,dy)>4)this.drag.moved=true;
@@ -28,8 +28,8 @@ export class GridMap{
   set(state,result,h){this.state=state;this.result=result;this.hour=h;this.drawBase();}
   scaleBy(k){this.zoom=clamp(this.zoom*k,.7,5);this.drawBase();}
   reset(){this.zoom=1;this.pan=[0,0];this.drawBase();}
-  project(lon,lat){const s=Math.min(this.w/(7.5*.80),this.h/5.7)*.96*this.zoom;
-    return [this.w/2+(lon-127.65)*.80*s+this.pan[0],this.h/2-(lat-36.05)*s+this.pan[1]];}
+  project(lon,lat){const s=Math.min(this.w/(3.2*.80),this.h/2.95)*.95*this.zoom;
+    return [this.w/2+(lon-127.0)*.80*s+this.pan[0],this.h/2-(lat-36.75)*s+this.pan[1]];}
   point(r){return this.project(...LOC[r]);}
   drawBase(){
     if(!this.w)return;const c=this.bctx,w=this.w,h=this.h;
@@ -38,7 +38,7 @@ export class GridMap{
     for(let x=0;x<w;x+=34){c.beginPath();c.moveTo(x,0);c.lineTo(x,h);c.stroke();}
     for(let y=0;y<h;y+=34){c.beginPath();c.moveTo(0,y);c.lineTo(w,y);c.stroke();}
     for(const poly of LAND){c.beginPath();poly.forEach(([lon,lat],i)=>{const [x,y]=this.project(lon,lat);i?c.lineTo(x,y):c.moveTo(x,y);});c.closePath();c.fillStyle='#1c3540';c.fill();c.strokeStyle='#3a5560';c.lineWidth=1.1;c.stroke();}
-    this.lines=[];this.arcs=[];
+    this.lines=[];this.arcs=[];this.ghosts=[];
     const st=this.state,hr=this.result?.hours?.[this.hour],flows=hr?.flows||[];
     const baseScale=(st?.baseScale??50)/100,avail=(st?.availability??85)/100;
     const buses=GRID.buses;
@@ -56,6 +56,13 @@ export class GridMap{
       this.lines.push({p,q,i,delta,flow,limit,load,color});
     }
     const selected=this.state?.routes||[];
+    if(st&&st.mode==='precise')TYPES.forEach((t,i)=>{
+      if(selected.some(r=>r.type===t.id&&r.origin===st.origin&&r.dest===st.dest&&r.enabled!==false))return;
+      const a=this.point(st.origin),b=this.point(st.dest),mid=control(a,b,(i-2.5)*23);
+      c.beginPath();c.moveTo(...a);c.quadraticCurveTo(...mid,...b);c.setLineDash([4,8]);
+      c.strokeStyle=t.color;c.globalAlpha=.38;c.lineWidth=2;c.stroke();c.setLineDash([]);c.globalAlpha=1;
+      this.ghosts.push({a,b,c:mid,t});
+    });
     selected.forEach((r,j)=>{if(r.enabled===false)return;const t=TYPES.find(t=>t.id===r.type);if(!t)return;
       const a=this.point(r.origin),b=this.point(r.dest),k=(TYPES.indexOf(t)-2.5)*14+(j%3)*7,c0=control(a,b,k);
       const ri=this.result?.routes?.findIndex(v=>v.id===r.id)??-1;
@@ -109,6 +116,8 @@ export class GridMap{
   hit(p){for(const r of REGIONS)if(dist(p,this.point(r))<19){this.cb.region?.(r);return;}
     let best=13,arc=null;for(const a of this.arcs)for(let k=1;k<20;k++){const d=dist(p,bez(a.a,a.c,a.b,k/20));if(d<best){best=d;arc=a;}}
     if(arc){this.cb.route?.(arc.r.id);return;}
+    let ghost=null;best=9;for(const g of this.ghosts)for(let k=3;k<18;k++){const d=dist(p,bez(g.a,g.c,g.b,k/20));if(d<best){best=d;ghost=g;}}
+    if(ghost){this.cb.tech?.(ghost.t.id);return;}
     if(this.corridor)for(let k=2;k<18;k++)if(dist(p,bez(this.corridor.a,this.corridor.c,this.corridor.b,k/20))<7){this.cb.corridor?.(this.corridor);return;}
     let bus=-1;best=4;GRID.buses.forEach((b,i)=>{const d=dist(p,this.project(b[4],b[3]));if(d<best){best=d;bus=i;}});if(bus>=0){this.cb.bus?.(bus,PLANTS.has(bus));return;}
     let line=null;best=7;for(const l of this.lines){const dx=l.q[0]-l.p[0],dy=l.q[1]-l.p[1],t=clamp(((p[0]-l.p[0])*dx+(p[1]-l.p[1])*dy)/(dx*dx+dy*dy||1),0,1),d=dist(p,[l.p[0]+dx*t,l.p[1]+dy*t]);if(d<best){best=d;line=l;}}
