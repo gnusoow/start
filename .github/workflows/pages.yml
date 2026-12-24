@@ -20,7 +20,7 @@ jobs:
       - name: Prepare website
         run: |
           mkdir -p _site
-          cp index.html app.js model.js solver.js reference-data.js references.html references.js style.css grid-flow-lab-qr.svg _site/
+          cp index.html app.js model.js solver.js reference-data.js references.html references.js guide.html style.css grid-flow-lab-qr.svg _site/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

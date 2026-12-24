@@ -22,6 +22,50 @@ try {
   }
 }catch{}
 const diagram=$('diagram');
+const guideSteps=[
+  {title:'예시 계통을 골라 보세요',text:'예시 계통에서 여름 피크나 낮 재생 과잉을 선택하면 공급량과 미공급량이 바뀝니다.',action:'예시 선택으로 이동'},
+  {title:'어느 선로가 바쁜지 확인하세요',text:'빨간 선은 용량의 90% 이상을 사용합니다. 가장 많이 사용 중인 선로를 선택해 용량과 흐름을 살펴보세요.',action:'혼잡 선로 살펴보기'},
+  {title:'새 선로의 효과를 비교하세요',text:'미건설 선로 평가를 누르면 후보별 공급 변화와 연간 순편익을 볼 수 있습니다. 건설 적용 후 결과를 비교해 보세요.',action:'후보 선로 평가하기'}
+];
+let guideStep=0,guideOpen=true;
+try{guideOpen=localStorage.getItem('virtual-grid-guide-collapsed')!=='yes';}catch{}
+function moveTo(el){el?.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});}
+function renderGuide(){
+  $('guide-body').hidden=!guideOpen;
+  $('guide-toggle').setAttribute('aria-expanded',String(guideOpen));
+  $('guide-toggle').textContent=guideOpen?'안내 접기':'시작 안내 열기';
+  const s=guideSteps[guideStep];
+  $('guide-title').textContent=s.title;$('guide-text').textContent=s.text;$('guide-action').textContent=s.action;
+  $('guide-progress').textContent=(guideStep+1)+' / '+guideSteps.length+' 단계';
+  $('guide-prev').disabled=guideStep===0;
+  $('guide-next').textContent=guideStep===guideSteps.length-1?'안내 마치기':'다음 단계';
+  document.querySelectorAll('.guide-steps li').forEach((el,i)=>{
+    if(i===guideStep)el.setAttribute('aria-current','step');else el.removeAttribute('aria-current');
+  });
+}
+function setGuideOpen(open){
+  guideOpen=open;if(!open)$('guide-return').hidden=true;
+  try{localStorage.setItem('virtual-grid-guide-collapsed',open?'no':'yes');}catch{}renderGuide();
+}
+$('guide-toggle').onclick=()=>{if(!guideOpen)guideStep=0;setGuideOpen(!guideOpen);};
+$('guide-prev').onclick=()=>{guideStep=Math.max(0,guideStep-1);renderGuide();};
+$('guide-next').onclick=()=>{if(guideStep===guideSteps.length-1)setGuideOpen(false);else{guideStep++;renderGuide();}};
+$('guide-action').onclick=()=>{
+  if(guideStep===0){moveTo($('preset'));$('preset').focus({preventScroll:true});}
+  else if(guideStep===1){
+    const busiest=grid.lines.filter(l=>l.enabled&&result?.lines[l.id]).sort((a,b)=>result.lines[b.id].loading-result.lines[a.id].loading)[0];
+    if(busiest){selected={kind:'line',id:busiest.id};placing=false;draw();renderEditor();moveTo($('editor'));}
+    else {showNote('사용 중인 선로가 없습니다. 선로 목록에서 선로를 켜세요.');moveTo($('diagram'));}
+  }else {moveTo($('investment'));$('evaluate').click();}
+};
+if('IntersectionObserver' in window){
+  const observer=new IntersectionObserver(entries=>{
+    $('guide-return').hidden=entries[0].isIntersecting||!guideOpen;
+  },{threshold:0});
+  observer.observe(document.querySelector('.welcome-guide'));
+}
+$('guide-return').onclick=()=>{moveTo(document.querySelector('.welcome-guide'));$('guide-toggle').focus({preventScroll:true});};
+renderGuide();
 function remember(){history.push(clone(grid));if(history.length>40)history.shift();$('undo').disabled=!history.length;}
 function persist(){try{localStorage.setItem(storageKey,JSON.stringify(grid));}catch{}}
 function nextId(prefix,items){let i=1;while(items.some(x=>x.id===prefix+i))i++;return prefix+i;}
@@ -43,7 +87,7 @@ function renderEditor(){
   }
   if(n){
     const fresh=selected.kind==='newNode';
-    host.innerHTML='<h3>'+(fresh?'새 모선':'모선 · '+esc(n.name))+'</h3><form id="edit-form"><div class="fields">'+
+    host.innerHTML='<h3>'+(fresh?'새 모선':'모선 · '+esc(n.name))+'</h3><p class="form-note">발전 가능량은 최대 발전 전력입니다. 수요와 공급 가치는 이 지점의 필요 전력과 미공급 비용을 나타냅니다.</p><form id="edit-form"><div class="fields">'+
       field('모선 이름','name',n.name,{type:'text',full:true})+
       field('발전 가능량 (MW)','generation',n.generation)+field('발전비 (원/kWh)','cost',n.cost,{max:10000})+
       field('수요 (MW)','demand',n.demand)+field('공급 가치 (원/kWh)','value',n.value,{max:10000})+
@@ -66,7 +110,7 @@ function renderEditor(){
     };
   }else if(l){
     const fresh=selected.kind==='newLine';
-    host.innerHTML='<h3>'+(fresh?'새 선로 후보':esc(lineName(l)))+'</h3><form id="edit-form"><div class="fields">'+
+    host.innerHTML='<h3>'+(fresh?'새 선로 후보':esc(lineName(l)))+'</h3><p class="form-note">용량은 전달 한도입니다. 거리와 전압을 바탕으로 계산하거나 직접 입력할 수 있습니다.</p><form id="edit-form"><div class="fields">'+
       '<label class="field">시작 모선<select name="from">'+nodeOptions(l.from)+'</select></label>'+
       '<label class="field">끝 모선<select name="to">'+nodeOptions(l.to)+'</select></label>'+
       field('용량 (MW)','capacity',l.capacity,{min:1})+
@@ -118,7 +162,7 @@ function renderEditor(){
 }
 function renderSettings(){
   const s=grid.settings;
-  $('settings-form').innerHTML='<div class="fields">'+field('연간 적용 시간 (h)','hours',s.hours,{max:8760})+
+  $('settings-form').innerHTML='<p class="form-note">같은 계통 상태가 지속된다고 보는 시간과 투자비를 나누어 계산할 조건입니다.</p><div class="fields">'+field('연간 적용 시간 (h)','hours',s.hours,{max:8760})+
     field('사업 수명 (년)','years',s.years,{min:1,max:100,step:1})+
     field('할인율 (%)','discount',s.discount,{max:50})+field('연 유지비율 (%)','maintenance',s.maintenance,{max:30})+
     '</div><button type="submit">경제성 설정 적용</button>';
@@ -179,10 +223,12 @@ function draw(){
   }).join('');
   diagram.innerHTML=edges+labels+buses;
   diagram.parentElement.classList.toggle('placing',placing);
-  $('mode-hint').textContent=placing?'배치할 위치를 배치도에서 선택하세요.':'모선을 끌어 이동하고 선로를 선택해 편집하세요.';
+  $('place-center').hidden=!placing;
+  $('mode-hint').textContent=placing?'배치할 위치를 배치도에서 선택하세요.':'원은 모선, 선은 송전선입니다. 선택하면 설계 편집에서 값을 바꿀 수 있습니다.';
 }
 function render(){
   try{
+    if(grid.scenario&&Array.from($('preset').options).some(o=>o.value===grid.scenario))$('preset').value=grid.scenario;
     $('reference-link').href='./references.html'+(grid.scenario?'?scenario='+encodeURIComponent(grid.scenario):'');
     result=solveGrid(grid);
     const base=clone(grid);base.lines.forEach(l=>{if(l.planned)l.enabled=false;});baseline=solveGrid(base);
@@ -192,6 +238,11 @@ function render(){
     $('metric-benefit').textContent=krw(delta);
     $('metric-benefit').className=delta<-.01?'negative':'positive';
     const imbalance=Math.abs(result.balance);
+    const busiest=grid.lines.filter(l=>l.enabled&&result.lines[l.id]).sort((a,b)=>result.lines[b.id].loading-result.lines[a.id].loading)[0];
+    const loading=busiest?result.lines[busiest.id].loading:0;
+    $('situation-text').textContent='미공급 '+mw(result.unserved)+' · '+(busiest&&loading>0?
+      '가장 바쁜 선로는 '+lineName(busiest)+' ('+fmt(loading*100)+'%)':'현재 흐르는 선로가 없습니다')+
+      (loading>=.9?' · 용량에 가까운 선로를 살펴보세요.':'.');
     showNote('발전 '+mw(result.generation)+' = 공급 '+mw(result.delivered)+' + 손실 '+mw(result.loss)+
       ' · 수지 오차 '+fmt(imbalance,6)+' MW'+(result.lossApproximationExcess>1e-4?
       ' · 손실 근사에서 추가 손실이 발생해 결과 해석에 주의가 필요합니다.':''),
@@ -210,7 +261,7 @@ function render(){
 }
 diagram.addEventListener('pointerdown',e=>{
   const bus=e.target.closest('[data-node]'),edge=e.target.closest('[data-edge]');
-  if(placing&&!bus&&!edge){const p=xy(e);placing=false;selected={kind:'newNode',...p};draw();renderEditor();return;}
+  if(placing&&!bus&&!edge){const p=xy(e);placing=false;selected={kind:'newNode',...p};draw();renderEditor();moveTo($('editor'));return;}
   if(bus){e.preventDefault();const id=bus.dataset.node,n=grid.nodes.find(x=>x.id===id);
     selected={kind:'node',id};placing=false;drag={id,pointer:e.pointerId,start:xy(e),original:clone(grid),x:n.x,y:n.y,moved:false};
     diagram.setPointerCapture(e.pointerId);draw();renderEditor();
@@ -237,6 +288,7 @@ $('add-node').onclick=()=>{
   if(grid.nodes.length>=LIMITS.nodes){showNote('모선은 최대 '+LIMITS.nodes+'개까지 배치할 수 있습니다.',true);return;}
   placing=!placing;selected={kind:'none'};draw();renderEditor();
 };
+$('place-center').onclick=()=>{placing=false;selected={kind:'newNode',x:500,y:280};draw();renderEditor();moveTo($('editor'));};
 $('add-line').onclick=()=>{
   if(grid.nodes.length<2||grid.lines.length>=LIMITS.lines){showNote('선로 추가에 필요한 모선 또는 선로 수 한도를 확인하세요.',true);return;}
   placing=false;selected={kind:'newLine'};draw();renderEditor();
@@ -252,7 +304,12 @@ function loadExample(){const kind=$('preset').value;change(g=>{
   const next=example(kind);Object.assign(g,next);selected={kind:'line',id:'L11'};
 });}
 $('reset').onclick=()=>{if(confirm('현재 설계를 선택한 예시로 초기화할까요? 되돌리기로 복원할 수 있습니다.'))loadExample();};
-$('preset').onchange=loadExample;
+$('preset').onchange=()=>{
+  const previous=grid.scenario??'bottleneck';
+  const customized=JSON.stringify(grid)!==JSON.stringify(example(previous));
+  if(customized&&!confirm('현재 설계를 선택한 예시로 바꿀까요? 되돌리기로 복원할 수 있습니다.')){$('preset').value=previous;return;}
+  loadExample();
+};
 $('export').onclick=()=>{
   const blob=new Blob([JSON.stringify(grid,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob);
   const a=document.createElement('a');a.href=url;a.download='virtual-grid-design.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
@@ -260,7 +317,7 @@ $('export').onclick=()=>{
 $('import').onchange=async e=>{
   const f=e.target.files[0];if(!f)return;
   try{if(f.size>1e6)throw Error('설계 파일이 너무 큽니다.');const loaded=validateGrid(JSON.parse(await f.text()));
-    change(g=>{Object.assign(g,loaded);selected={kind:'node',id:g.nodes[0].id};});
+    change(g=>{for(const k of Object.keys(g))delete g[k];Object.assign(g,loaded);selected={kind:'node',id:g.nodes[0].id};});
   }catch(err){showNote('파일 오류 · '+err.message,true);}finally{e.target.value='';}
 };
 $('evaluate').onclick=()=>{

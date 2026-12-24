@@ -9,66 +9,106 @@
 </head>
 <body>
   <header class="topbar">
-    <div class="brand"><span class="brand-mark" aria-hidden="true">ϟ</span><div><strong>Virtual Grid Lab</strong><small>TRANSMISSION DESIGN</small></div></div>
+    <div class="brand"><span class="brand-mark" aria-hidden="true">ϟ</span><div><strong>Virtual Grid Lab</strong><small>가상 전력망 실험</small></div></div>
     <div class="top-actions">
+      <a class="button" href="./guide.html">사용 설명서</a>
       <a class="button" id="reference-link" href="./references.html">데이터 출처·추정</a>
       <button id="undo" type="button">되돌리기</button>
       <button id="legacy" type="button" hidden>이전 설계 복원</button>
-      <label class="button file-button">설계 열기<input id="import" type="file" accept=".json,application/json" hidden></label>
+      <label class="button file-button">설계 열기<input id="import" class="visually-hidden" type="file" accept=".json,application/json"></label>
       <button id="export" type="button">설계 저장</button>
     </div>
   </header>
   <main>
     <section class="intro">
-      <div><div class="eyebrow">VIRTUAL NETWORK WORKSPACE</div><h1>가상 송전망 설계실</h1>
+      <div><div class="eyebrow">전력망 시뮬레이션</div><h1>가상 송전망 설계실</h1>
       <p>모선과 선로를 배치하고, 건설에 따른 공급량과 경제성 변화를 살펴보세요.</p></div>
       <span class="pill"><i></i> 가상 계통</span>
     </section>
+    <section class="welcome-guide panel" aria-label="처음 시작 안내">
+      <div class="guide-head">
+        <div><div class="eyebrow">처음 시작</div><h2>3단계로 송전망 실험하기</h2></div>
+        <button id="guide-toggle" type="button" aria-expanded="true" aria-controls="guide-body">안내 접기</button>
+      </div>
+      <div id="guide-body">
+        <ol class="guide-steps" aria-label="실험 순서">
+          <li data-step="0" aria-current="step"><span>1</span> 예시 선택</li>
+          <li data-step="1"><span>2</span> 혼잡 확인</li>
+          <li data-step="2"><span>3</span> 선로 비교</li>
+        </ol>
+        <div class="guide-instruction">
+          <div><strong id="guide-title"></strong><p id="guide-text"></p></div>
+          <button id="guide-action" type="button" class="primary"></button>
+        </div>
+        <div class="guide-nav">
+          <span id="guide-progress" class="muted" aria-live="polite"></span>
+          <div><button id="guide-prev" type="button">이전</button><button id="guide-next" type="button">다음 단계</button></div>
+        </div>
+      </div>
+    </section>
     <section class="metrics" aria-label="계통 계산 결과">
-      <article><span>공급량</span><strong id="metric-served">—</strong><small id="metric-demand">전체 수요</small></article>
-      <article><span>미공급량</span><strong id="metric-unserved">—</strong><small>경제성 및 선로 제약 반영</small></article>
-      <article><span>선로 손실</span><strong id="metric-loss">—</strong><small>선로별 손실 합계</small></article>
-      <article class="accent"><span>연간 순편익 변화</span><strong id="metric-benefit">—</strong><small>신설 선로가 없는 기준 대비</small></article>
+      <article><span>공급량</span><strong id="metric-served">—</strong><small id="metric-demand">전체 수요</small><small class="metric-help">수요지에 전달된 전력</small></article>
+      <article><span>미공급량</span><strong id="metric-unserved">—</strong><small class="metric-help">수요 중 공급하지 못한 전력</small></article>
+      <article><span>선로 손실</span><strong id="metric-loss">—</strong><small class="metric-help">전송 중 열로 소모된 전력의 합</small></article>
+      <article class="accent"><span>연간 순편익 변화</span><strong id="metric-benefit">—</strong><small class="metric-help">신설 선로가 없는 기준 대비</small></article>
+    </section>
+    <section class="situation" aria-label="현재 상황 요약">
+      <strong>현재 상황</strong><span id="situation-text" aria-live="polite">계통을 계산하고 있습니다.</span>
+      <a href="#investment">투자 비교로 이동</a>
     </section>
     <div class="workspace">
       <section class="board panel">
         <div class="section-head">
-          <div><div class="eyebrow">NETWORK CANVAS</div><h2>송전망 배치도</h2></div>
+          <div><div class="eyebrow">전력 흐름 보기</div><h2>송전망 배치도</h2></div>
           <label class="preset">예시 계통
             <select id="preset"><option value="bottleneck">여름 피크</option><option value="renewable-surplus">낮 재생 과잉</option><option value="islands">핵심 선로 고장</option><option value="low-demand">저수요 야간</option></select>
           </label>
         </div>
         <div class="canvas-tools">
           <button id="add-node" type="button" class="primary">모선 배치</button>
+          <button id="place-center" type="button" hidden>중앙에 배치</button>
           <button id="add-line" type="button">선로 추가</button>
           <button id="reset" type="button">예시로 초기화</button>
-          <span id="mode-hint" class="hint">모선을 끌어 위치를 바꾸거나 선로를 선택하세요.</span>
+          <span id="mode-hint" class="hint">원은 모선, 선은 송전선입니다. 선택하면 오른쪽에서 편집할 수 있습니다.</span>
         </div>
-        <div class="canvas-wrap">
-          <svg id="diagram" viewBox="0 0 1000 560" role="img" aria-label="편집 가능한 가상 송전망 배치도"></svg>
+        <div class="canvas-wrap" tabindex="0" role="region" aria-label="송전망 배치도, 작은 화면에서는 좌우로 이동할 수 있습니다">
+          <svg id="diagram" viewBox="0 0 1000 560" role="group" aria-label="편집 가능한 가상 송전망 배치도"></svg>
         </div>
+        <p class="mobile-canvas-hint">작은 화면에서는 배치도를 좌우로 밀어 보세요.</p>
         <div class="legend">
           <span><i class="swatch flow"></i> 전력 흐름</span><span><i class="swatch hot"></i> 용량에 가까운 선로</span>
           <span><i class="swatch plan"></i> 미건설 선로</span><span><i class="swatch off"></i> 사용 중지</span>
         </div>
+        <p class="canvas-explainer">원 안의 G는 발전, D는 수요, T는 중계, M은 발전과 수요가 함께 있는 모선입니다. 선 위 숫자는 흐르는 전력과 용량을 뜻합니다.</p>
         <p id="calculation-note" class="note" aria-live="polite"></p>
       </section>
       <aside class="panel inspector">
-        <div class="eyebrow">DESIGN SETTINGS</div><h2>설계 편집</h2>
+        <div class="eyebrow">선택한 설비</div><h2>설계 편집</h2>
         <div id="editor"></div>
         <details class="settings" open><summary>경제성 설정</summary><form id="settings-form"></form></details>
       </aside>
     </div>
     <section class="panel lower">
-      <div class="section-head"><div><div class="eyebrow">LINE INVENTORY</div><h2>선로 목록</h2></div><span id="line-count" class="muted"></span></div>
+      <div class="section-head"><div><div class="eyebrow">전체 선로 확인</div><h2>선로 목록</h2></div><span id="line-count" class="muted"></span></div>
       <div class="table-wrap"><table><thead><tr><th>선로</th><th>구분</th><th>용량</th><th>조류</th><th>이용률</th><th>손실</th><th>건설</th></tr></thead><tbody id="line-table"></tbody></table></div>
     </section>
-    <section class="panel lower">
-      <div class="section-head"><div><div class="eyebrow">INVESTMENT ANALYSIS</div><h2>추가 선로 투자 비교</h2></div>
+    <section class="panel lower" id="investment">
+      <div class="section-head"><div><div class="eyebrow">건설 효과 비교</div><h2>추가 선로 투자 비교</h2></div>
       <button id="evaluate" type="button">미건설 선로 평가</button></div>
       <p class="muted">현재 설계에 각 후보를 하나씩 추가했을 때의 연간 순편익 변화를 계산합니다.</p>
       <div id="candidates" aria-live="polite" class="note">후보 선로를 추가한 뒤 평가할 수 있습니다.</div>
     </section>
+    <details class="panel lower method">
+      <summary>자주 쓰는 용어 쉽게 보기</summary>
+      <dl class="glossary">
+        <dt>모선</dt><dd>발전소, 수요지 또는 여러 선로가 만나는 지점입니다.</dd>
+        <dt>송전선 용량</dt><dd>선로가 안전하게 전달할 수 있다고 설정한 최대 전력입니다.</dd>
+        <dt>혼잡</dt><dd>선로 흐름이 용량에 가까워 추가 공급이 제한되는 상태입니다. 빨간 선은 이용률 90% 이상입니다.</dd>
+        <dt>저항과 리액턴스</dt><dd>저항은 열 손실에, 리액턴스는 여러 선로 사이의 전력 흐름 분배에 영향을 줍니다.</dd>
+        <dt>순편익</dt><dd>공급 증가의 가치와 발전비 변화에서 연간 건설비와 유지비를 뺀 경제적 변화입니다.</dd>
+      </dl>
+      <p><a href="./guide.html">전체 사용 설명서 보기</a></p>
+    </details>
     <details class="panel lower method">
       <summary>계산 방법과 가정</summary>
       <p>모든 모선과 선로는 가상 설계값입니다. 모선별 발전 가능량과 수요, 발전비와 공급 가치를 입력합니다. 선로의 용량, 저항, 리액턴스와 건설비를 조절할 수 있습니다.</p>
@@ -83,6 +123,7 @@
       <p>초기 수치의 출처와 추정 과정은 <a href="./references.html">데이터 출처·추정 페이지</a>에서 확인하세요.</p>
     </details>
   </main>
+  <button id="guide-return" type="button" class="guide-return" hidden>시작 안내로 돌아가기</button>
   <footer>Virtual Grid Lab · 가상 설계 및 연구용 근사 모델</footer>
   <script type="module" src="./app.js"></script>
 </body>
