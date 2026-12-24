@@ -8,7 +8,7 @@
 </head>
 <body>
   <header class="top"><div class="brand"><span class="mark">ϟ</span><div><strong>Grid Flow Lab</strong><small>POWER SYSTEM SIMULATOR</small></div></div>
-    <div class="topright"><a id="method-link" class="navbtn" href="#methodology">설명·근거</a><span id="status" class="badge">계통 파일 대기</span><label class="filebtn">계통 파일 열기<input id="file" type="file" accept=".json,application/json" hidden></label></div>
+    <div class="topright"><a class="navbtn" href="#flex-strategies">ESS·연산</a><a id="method-link" class="navbtn" href="#methodology">설명·근거</a><span id="status" class="badge">계통 파일 대기</span><label class="filebtn">계통 파일 열기<input id="file" type="file" accept=".json,application/json" hidden></label></div>
   </header>
   <main id="simulator">
     <section class="intro"><div class="eyebrow">KOREA GRID · OFFLINE ANALYSIS</div>
@@ -100,6 +100,55 @@
       <button id="compare">가치 시나리오 비교</button>
       <div id="comparison" class="muted" aria-live="polite"></div>
     </section>
+    <section class="panel results" id="flex-strategies">
+      <div class="eyebrow">GRIDFLEX · TIME & WORKLOAD SHIFT</div>
+      <h2>ESS와 연산 이동 시나리오</h2>
+      <p class="muted">같은 호남 잉여전력을 직접 송전하거나, 저장 후 피크에 공급하거나, 수도권 연산을 호남으로 옮기는 대안을 각각 비교합니다. 이 비교에서는 공통 잉여 기회비용을 발전비에 포함한 단가로 사용합니다.</p>
+      <div class="fields flex-shared">
+        <label>피크 지속 시간 (h)<input id="flexPeakHours" type="number" min="0" step="any" value="4"></label>
+        <label>피크 공급·회피 가치 (원/kWh)<input id="flexPeakValue" type="number" min="0" step="any" value="123.65"></label>
+        <label>잉여전력 기회비용 (원/kWh)<input id="surplusCost" type="number" min="0" step="any" value="0"></label>
+      </div>
+      <div class="flex-scenarios">
+        <article class="flex-card">
+          <div class="eyebrow">STORAGE</div><h3>호남 ESS 후 피크 공급</h3>
+          <div class="fields">
+            <label>충전 입력 기준 용량 (MWh)<input id="essCapacity" type="number" min="0" step="any" value="100"></label>
+            <label>충전·방전 출력 (MW)<input id="essPower" type="number" min="0" step="any" value="25"></label>
+            <label>왕복효율 (%)<input id="essRte" type="number" min="0" max="100" step="any" value="85"></label>
+            <label>피크 선로 여유 제한 (%)<input id="flexPeakCongestion" type="number" min="0" max="100" step="any" value="20"></label>
+            <label>설치비 (원/kWh)<input id="essCapex" type="number" min="0" step="any" value="325000"></label>
+            <label>사업 수명 (년)<input id="essLife" type="number" min="1" step="any" value="15"></label>
+            <label>연간 완전 충방전 횟수<input id="essCycles" type="number" min="1" step="any" value="365"></label>
+          </div>
+          <details class="flex-details"><summary>피크 구간별 추가 허용량</summary><div id="peak-corridor-inputs" class="fields"></div></details>
+          <div id="ess-results" class="flex-results" aria-live="polite"></div>
+          <p class="muted">방전 시 기존 지도 모델의 선로 제약과 손실을 적용합니다. 피크 시간의 실제 조류 자료가 없어 현재 시험계통 기준 조류와 선택한 호남 투입 분포를 사용합니다.</p>
+        </article>
+        <article class="flex-card">
+          <div class="eyebrow">COMPUTE</div><h3>수도권 연산을 호남으로 이동</h3>
+          <div class="fields">
+            <label>수도권 대상 연산 IT 부하 (MW)<input id="computeIT" type="number" min="0" step="any" value="100"></label>
+            <label>이동 가능 비율 (%)<input id="computeShare" type="number" min="0" max="100" step="any" value="35"></label>
+            <label>수도권 PUE<input id="pueMetro" type="number" min="1" step="0.01" value="1.56"></label>
+            <label>호남 PUE<input id="pueHonam" type="number" min="1" step="0.01" value="1.56"></label>
+            <label>연산 이전비 (원/kWh IT)<input id="computeCost" type="number" min="0" step="any" value="0"></label>
+          </div>
+          <div id="compute-results" class="flex-results" aria-live="polite"></div>
+          <p class="muted">피크에 수도권에서 수행할 수 있었던 같은 연산을 호남의 잉여 시간에 실행한다고 가정합니다. PUE는 전체 시설 전력 / IT 전력입니다.</p>
+        </article>
+      </div>
+      <h3>같은 잉여전력 기준 비교</h3>
+      <div class="table-wrap"><table><thead><tr><th>대안</th><th>잉여 사용 MWh</th><th>공급·피크 절감 MWh</th><th>손실 MWh</th><th>남은 잉여 MWh</th><th>추정 순편익</th></tr></thead><tbody id="flex-compare"></tbody></table></div>
+      <p id="flex-winner" class="notice"></p>
+      <p class="muted">연산 이동의 피크 절감량은 공급 전력이 아니라 이동한 작업의 수도권 시설 부하입니다. 대안별 결과는 합산할 수 없습니다. <a href="#methodology">계산식과 출처</a></p>
+      <div class="flex-mix">
+        <h3>통합 배분</h3>
+        <p class="muted">직접 송전, ESS 충전, 연산 이동이 하나의 잉여전력을 나누어 쓰도록 배분합니다. 시간 구간별 일정 출력과 현재 선택한 호남 투입 분포를 가정합니다.</p>
+        <button id="run-flex-mix" type="button">통합 배분 계산</button>
+        <div id="flex-mix-results" aria-live="polite" class="flex-results"></div>
+      </div>
+    </section>
     <section class="panel results"><div class="panel-head"><div><div class="eyebrow">LINE REGISTER</div><h2>선로별 입력과 흐름</h2></div>
       <input id="search" type="search" placeholder="선로 또는 모선 검색" aria-label="선로 검색"></div>
       <div class="table-wrap"><table><thead><tr><th>선로 / 연결</th><th>kV</th><th>km</th><th>R (pu)</th><th>X (pu)</th><th>정격 MVA</th><th>기준 MW</th><th>변화 MW</th><th>이용률</th></tr></thead><tbody id="line-rows"></tbody></table></div>
@@ -125,6 +174,39 @@
     <section class="intro"><div class="eyebrow">METHOD & EVIDENCE</div><h1>시스템 설명과 산정 근거</h1>
       <p>입력 자료, 추정 과정, 가정과 계산 결과를 확인합니다. 현재 시나리오 변경 사항도 아래에 반영됩니다.</p>
       <a class="navbtn" href="#simulator">시뮬레이터로 돌아가기</a></section>
+    <section class="panel results"><div class="eyebrow">GRIDFLEX METHOD</div><h2>ESS와 연산 이동 계산</h2>
+      <p>잉여 시간과 피크 시간을 각각 일정한 출력의 구간으로 가정합니다. 직접 송전, ESS, 연산 이동은 같은 잉여전력을 사용하는 개별 대안 또는 통합 배분으로 계산합니다.</p>
+      <pre>잉여 에너지 = 잉여 MW × 잉여 시간
+사용 가능 잉여 = min(잉여 MW, 선택된 호남 발전 여유 MW) × 잉여 시간
+ESS 최대 충전 = min(사용 가능 잉여, 충전 입력 기준 용량, 충전 출력 × 잉여 시간)
+ESS 최대 방전 = 최대 충전 × 왕복효율
+피크 주입 상한 = min(방전 출력, 최대 방전 / 피크 시간)
+실제 충전 = 계통 주입 에너지 / 왕복효율
+ESS 변환 손실 = 실제 충전 − 계통 주입 에너지
+도달 에너지 = 계통 주입 에너지 − 선로·변압기 손실 변화
+ESS 비용 단가 = 설치비 / (수명 × 연간 완전 충방전 횟수)
+                + 설치비 × 연간 고정 운영비율 / 연간 완전 충방전 횟수</pre>
+      <p>ESS 주입은 선택된 호남 투입 분포의 PTDF와 현재 시험계통 기준 조류를 사용합니다. 피크 선로 제한과 구간별 허용량은 별도로 설정합니다. 실제 ESS 위치, 시간별 계통 조류와 운전 한계는 자료가 없어 반영하지 못합니다. 선로 손실은 기존 계통 모델의 기준 대비 변화입니다. 비용 단가는 할인율 없이 설치비와 고정 운영비를 완전 충방전 횟수에 배분한 근사이며, 입력한 잉여 기회비용과 망 요금을 함께 반영합니다.</p>
+      <pre>이동 IT 에너지 = min(IT MW × 이동 비율 × min(잉여 시간, 피크 시간),
+                     사용 가능 잉여 / 호남 PUE)
+호남 시설 소비 = 이동 IT 에너지 × 호남 PUE
+수도권 피크 절감 = 이동 IT 에너지 × 수도권 PUE
+순 전력수요 감소 = 수도권 피크 절감 − 호남 시설 소비
+연산 순편익 = 수도권 절감 × 공급 가치 − 호남 소비 × 잉여 기회비용
+              − 이동 IT 에너지 × 연산 이전비</pre>
+      <p>같은 작업에 필요한 IT 에너지가 두 지역에서 같고, 호남에서 해당 시간에 실행할 용량이 있다고 가정합니다. 피크 절감은 실제 전력을 수도권에 보낸 양이 아닙니다. 공급 가치는 입력한 가격 대용값이며 실제 계약 수익이나 계통 전체의 확정 편익을 뜻하지 않습니다.</p>
+      <pre>통합 순편익 = 직접 송전 순편익 + ESS 순편익 + 연산 이동 순편익
+직접 송전 사용 + ESS 충전 + 호남 연산 소비 ≤ 사용 가능 잉여
+최종 미활용 = 입력 잉여 에너지 − 세 대안의 실제 잉여 사용 합계</pre>
+      <p>통합 계산은 직접 송전 예산 10분할, ESS 예산 5분할과 용량 경계점을 탐색합니다. 남은 에너지는 연산 이전의 한계편익이 양수일 때만 사용합니다. 직접 송전과 ESS 피크 방전은 서로 다른 시간에 발생한다고 가정합니다. 전역 최적해와 연간 투자 수익률은 보장하지 않습니다.</p>
+      <div class="source-list">
+        <p><b>ESS 효율·운영비</b> · <a href="https://atb.nlr.gov/electricity/2024b/utility-scale_battery_storage" target="_blank" rel="noopener">NREL 2024 ATB</a>의 85% 왕복효율, 15년, 하루 1회, 연간 고정 운영비 CAPEX 2.5%를 기본 예시로 사용합니다. 국내 설비 보증값은 아닙니다.</p>
+        <p><b>ESS 설치비</b> · <a href="https://www.eugenefn.com/common/files/amail/20251124_B20_bhh1026_1263.pdf#page=16" target="_blank" rel="noopener">유진투자증권 2025 자료 16쪽</a>의 에너지경제연구원 인용값: 2024년 국내 삼원계 10 MW / 4시간 사례 32.5만 원/kWh. 사업별 견적이 아닌 추정 참고값입니다.</p>
+        <p><b>연산 이동</b> · <a href="https://eepublicdownloads.blob.core.windows.net/public-cdn-container/clean-documents/Reports/2026/FINAL_ENTSO-E_Data_Centres_260430.pdf#page=21" target="_blank" rel="noopener">ENTSO-E 2026 보고서</a>는 작업별 시간·지역 이동 제약을 설명합니다. 기본 35%는 <a href="https://ember-energy.org/latest-insights/data-centres-for-grids-the-potential-impact-of-flexibility/" target="_blank" rel="noopener">Ember의 AI 학습 용량 가정</a>으로, 전체 데이터센터의 실측 비율이 아닙니다.</p>
+        <p><b>PUE</b> · <a href="https://datacenter.uptimeinstitute.com/rs/711-RIA-145/images/2024.GlobalDataCenterSurvey.Report.pdf#page=7" target="_blank" rel="noopener">Uptime Institute 2024 조사</a>의 세계 평균 1.56을 두 지역에 동일 적용합니다. 지역별 실제값은 직접 입력하세요. 초기 IT 부하, 설비 용량, 이전비와 잉여 기회비용은 시나리오 가정입니다.</p>
+        <p><b>피크 가치</b> · 기본 123.65원/kWh는 <a href="https://new.kpx.or.kr/boardDownload.es?bid=0089&amp;list_no=77105&amp;seq=3#page=49" target="_blank" rel="noopener">전력거래소 2025년 육지 16시 평균 SMP</a>입니다. 피크 지역별 한계비용이나 확정 수익은 아닙니다.</p>
+      </div>
+    </section>
     <section class="panel results"><h2>시스템 개요</h2>
       <p>호남권의 추가 재생에너지 출력을 사용하고, 수요측 제약 후보 권역의 기존 화력 출력을 줄이는 대체 공급을 검토합니다. 현재 수요가 실제로 미충족이라는 뜻은 아닙니다. 활성화하지 않은 지역은 목적지가 될 수 없으며, 물리적 조류는 해당 지역을 경유할 수 있습니다.</p>
       <p>전력은 선로의 임피던스와 연결에 따라 분산됩니다. 지도는 경유 선로를 포함한 추가 조류를 보여줍니다. 특정 경로로 전류를 강제로 보내거나 실제 계통을 제어하지 않습니다.</p>
@@ -264,3 +346,4 @@ R도 같은 방식으로 변환합니다.</pre>
   <script type="module" src="./network-app.js"></script>
 </body>
 </html>
+

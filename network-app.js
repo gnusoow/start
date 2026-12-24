@@ -3,6 +3,7 @@ import { LAND } from './land.js';
 import { VALUE_PRESETS, FUEL_PRESETS } from './network-economics.js';
 import { flowParts } from './network-flow-view.js';
 import { CONSTRAINT_TARGETS, CONSTRAINT_GROUPS, makeConstraintScreen, screenScenario } from './network-congestion.js';
+import { storageEnvelope, batteryThroughputCostPerKWh, computeWorkloadShift } from './network-flex.js';
 
 const $=id=>document.getElementById(id);
 const fmt=(n,d=1)=>Number.isFinite(n)?n.toLocaleString('ko-KR',{maximumFractionDigits:d}):'—';
@@ -10,8 +11,10 @@ const mw=n=>fmt(n)+' MW';
 const money=n=>Math.abs(n)>=1e8?fmt(n/1e8,2)+' 억 원':fmt(n,0)+' 원';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const defaults={surplus:2500,congestion:20,hours:4,overloadTolerance:0,price:123.65,premium:0,cost:0,variableOM:0,fee:0,fixed:0,tarGen:1.92,tarCap:2.44,tarOther:1.42};
+const flexDefaults={essCapacity:100,essPower:25,essRte:85,flexPeakHours:4,flexPeakValue:123.65,flexPeakCongestion:20,essCapex:325000,essLife:15,essCycles:365,
+  computeIT:100,computeShare:35,pueMetro:1.56,pueHonam:1.56,computeCost:0,surplusCost:0};
 let model=null,screen=null,screens=[],result=null,overrides={},selected=-1,enabled=true,page=0,filtered=[],frame=0,scheduled=0;
-let focusIndex=0,sourceComparisons=[];
+let focusIndex=0,sourceComparisons=[],flexSummary=null,mixHasRun=false;
 let zoom=1,panX=0,panY=0,drag=null,view=null,baseCanvas=document.createElement('canvas'),particles=[],visuals=[];
 const flowColors={metro:'#e22d42',other:'#008c9a',total:'#28799a'};
 const canvas=$('map'),ctx=canvas.getContext('2d');
@@ -37,6 +40,114 @@ function optimizeScenarios(s){
   return {...best,alternatives};
 }
 function row(label,value,total=false){return '<div class="result-row'+(total?' total':'')+'"><span>'+esc(label)+'</span><b>'+esc(value)+'</b></div>';}
+const mwh=n=>fmt(n,2)+' MWh';
+function storageForBudget(s,budgetMWh,unitCost){
+  const peakHours=read('flexPeakHours'), sourceCost=read('surplusCost');
+  const sourceMW=s.hours>0?Math.min(s.surplus,Math.max(0,budgetMWh)/s.hours):0;
+  const envelope=storageEnvelope({surplusMW:sourceMW,sourceLimitMW:model.sourceHeadroom,surplusHours:s.hours,
+    capacityMWh:read('essCapacity'),powerMW:read('essPower'),roundTripEfficiency:read('essRte'),peakHours});
+  if(unitCost===null)return {envelope,ess:null};
+  let flow=null;
+  if(envelope.maximumDischargeMW>1e-9&&envelope.efficiency>0){
+    const peakScreen=screenScenario(screen,CONSTRAINT_TARGETS.map((_,i)=>({active:$('bind'+i).checked,mw:read('need'+i)})),
+      CONSTRAINT_GROUPS.map((_,i)=>read('peakRoom'+i)));
+    const essScenario={...s,...peakScreen,congestion:read('flexPeakCongestion'),price:read('flexPeakValue'),
+      surplus:envelope.maximumDischargeMW,hours:peakHours,cost:unitCost+sourceCost/envelope.efficiency,fixed:0};
+    // The storage inverter uses the selected Honam injection pattern.
+    flow=optimizeNetwork({...model,sourceHeadroom:envelope.maximumDischargeMW},essScenario,overrides);
+  }
+  const injection=(flow?.source??0)*peakHours, delivered=(flow?.totalDelivered??0)*peakHours;
+  const charge=envelope.efficiency>0?injection/envelope.efficiency:0;
+  return {envelope,ess:{charge,injection,delivered,batteryLoss:Math.max(0,charge-injection),
+    networkLoss:injection-delivered,unused:Math.max(0,envelope.availableMWh-charge),
+    net:flow?.net??0,batteryCost:injection*1000*unitCost,sourceCost:charge*1000*sourceCost}};
+}
+function computeForBudget(s,budgetMWh){
+  const sourceMW=s.hours>0?Math.min(s.surplus,Math.max(0,budgetMWh)/s.hours):0;
+  return computeWorkloadShift({surplusMW:sourceMW,sourceLimitMW:model.sourceHeadroom,surplusHours:s.hours,
+    peakHours:read('flexPeakHours'),itMW:read('computeIT'),flexibleShare:read('computeShare'),
+    metroPUE:read('pueMetro'),honamPUE:read('pueHonam'),
+    peakValuePerKWh:read('flexPeakValue')+(s.peak?s.premium:0),surplusOpportunityCost:read('surplusCost'),
+    shiftCostPerITkWh:read('computeCost')});
+}
+function renderFlex(s){
+  if(mixHasRun){
+    $('flex-mix-results').textContent='설정이 변경됐습니다. 통합 배분을 다시 계산하세요.';
+    mixHasRun=false;
+  }
+  const sourceCost=read('surplusCost'), totalMWh=s.surplus*s.hours;
+  const unitCost=batteryThroughputCostPerKWh({capexPerKWh:read('essCapex'),lifetimeYears:read('essLife'),
+    cyclesPerYear:read('essCycles')});
+  const {envelope,ess}=storageForBudget(s,totalMWh,unitCost);
+  if(unitCost!==null){
+    $('ess-results').innerHTML=row('충전 가능 상한',mwh(envelope.chargeMWh))+
+      row('계통 주입 상한',mw(envelope.maximumDischargeMW))+row('실제 충전',mwh(ess.charge))+
+      row('배터리 변환 손실',mwh(ess.batteryLoss))+row('선로·변압기 손실 변화',mwh(ess.networkLoss))+
+      row('수요지 도달',mwh(ess.delivered))+row('배터리 비용 단가',fmt(unitCost,2)+' 원/kWh')+
+      row('배터리 비용 / 충전 비용',money(ess.batteryCost)+' / '+money(ess.sourceCost))+
+      row('추정 순편익',money(ess.net),true);
+  } else {
+    $('ess-results').innerHTML='<p class="notice">사업 수명과 연간 충방전 횟수는 0보다 커야 합니다.</p>';
+  }
+  const computePotential=computeForBudget(s,totalMWh);
+  const compute=computePotential.netBenefit>0?computePotential:{...computePotential,itMWh:0,honamFacilityMWh:0,
+    metroAvoidedMWh:0,netEnergyChangeMWh:0,unusedSurplusMWh:computePotential.availableMWh,
+    grossValue:0,surplusCost:0,shiftingCost:0,netBenefit:0};
+  $('compute-results').innerHTML=row('이동한 IT 에너지',mwh(compute.itMWh))+
+    row('호남 시설 소비',mwh(compute.honamFacilityMWh))+row('수도권 피크 부하 절감',mwh(compute.metroAvoidedMWh))+
+    row('전체 전력수요 순감소',mwh(compute.netEnergyChangeMWh))+
+    row('이전 비용 / 잉여 비용',money(compute.shiftingCost)+' / '+money(compute.surplusCost))+
+    row('가능량 전부 이동 시 순편익',money(computePotential.netBenefit))+
+    row('추정 순편익',money(compute.netBenefit),true);
+  const directFlow=sourceCost===s.cost?result:optimizeNetwork(model,{...s,cost:sourceCost},overrides);
+  const direct={used:directFlow.source*s.hours,relief:directFlow.totalDelivered*s.hours,
+    loss:(directFlow.lineLoss+directFlow.trafoLoss)*s.hours,unused:directFlow.waste*s.hours,net:directFlow.net};
+  const rows=[['직접 송전',direct]];
+  if(ess)rows.push(['ESS 후 송전',{used:ess.charge,relief:ess.delivered,loss:ess.batteryLoss+ess.networkLoss,unused:ess.unused,net:ess.net}]);
+  rows.push(['연산 이동',{used:compute.honamFacilityMWh,relief:compute.metroAvoidedMWh,loss:null,
+    unused:compute.unusedSurplusMWh,net:compute.netBenefit}]);
+  $('flex-compare').innerHTML=rows.map(([label,r])=>'<tr><td>'+esc(label)+'</td><td>'+fmt(r.used,2)+
+    '</td><td>'+fmt(r.relief,2)+'</td><td>'+(r.loss===null?'해당 없음':fmt(r.loss,2))+
+    '</td><td>'+fmt(r.unused,2)+'</td><td>'+money(r.net)+'</td></tr>').join('');
+  const best=rows.reduce((a,b)=>b[1].net>a[1].net?b:a,['미적용',{net:0}]);
+  $('flex-winner').textContent=best[1].net>1e-6?'현재 가정에서 순편익이 가장 큰 대안: '+best[0]+' · '+money(best[1].net):
+    '현재 가정에서 양의 순편익이 확인된 대안이 없습니다.';
+  flexSummary={ess,compute,unitCost,best:best[0]};
+}
+function optimizeFlexMix(s){
+  const unitCost=batteryThroughputCostPerKWh({capexPerKWh:read('essCapex'),lifetimeYears:read('essLife'),
+    cyclesPerYear:read('essCycles')});
+  if(unitCost===null)throw Error('ESS 사업 수명과 연간 충방전 횟수를 확인하세요.');
+  const raw=s.surplus*s.hours, total=Math.min(s.surplus,model.sourceHeadroom)*s.hours;
+  const empty={used:0,relief:0,loss:0,net:0};
+  if(total<=0||s.hours<=0)return {direct:empty,ess:empty,compute:empty,unused:raw,net:0};
+  const essCap=Math.min(total,read('essCapacity'),read('essPower')*s.hours);
+  const computeCap=computeForBudget(s,total).honamFacilityMWh;
+  const points=values=>[...new Set(values.map(v=>Math.round(Math.max(0,Math.min(total,v))*1e6)/1e6))].sort((a,b)=>a-b);
+  const directBudgets=points([...Array.from({length:11},(_,i)=>total*i/10),
+    total-essCap,total-computeCap,total-essCap-computeCap]);
+  const essBudgets=points(Array.from({length:6},(_,i)=>essCap*i/5));
+  const directOptions=directBudgets.map(b=>{
+    if(b<=0)return empty;
+    const f=optimizeNetwork(model,{...s,surplus:b/s.hours,cost:read('surplusCost')},overrides);
+    return {used:f.source*s.hours,relief:f.totalDelivered*s.hours,loss:(f.lineLoss+f.trafoLoss)*s.hours,net:f.net};
+  });
+  const essOptions=essBudgets.map(b=>{
+    if(b<=0)return empty;
+    const e=storageForBudget(s,b,unitCost).ess;
+    return {used:e.charge,relief:e.delivered,loss:e.batteryLoss+e.networkLoss,net:e.net};
+  });
+  let best={direct:empty,ess:empty,compute:empty,unused:raw,net:0};
+  for(const direct of directOptions)for(const ess of essOptions){
+    const remaining=total-direct.used-ess.used;
+    if(remaining < -1e-6)continue;
+    const c=computeForBudget(s,Math.max(0,remaining));
+    const compute=c.netBenefit>0?{used:c.honamFacilityMWh,relief:c.metroAvoidedMWh,loss:null,net:c.netBenefit}:empty;
+    const net=direct.net+ess.net+compute.net;
+    if(net>best.net+1e-5)best={direct,ess,compute,net,unused:Math.max(0,raw-direct.used-ess.used-compute.used)};
+  }
+  return best;
+}
 function schedule(){if(!scheduled)scheduled=requestAnimationFrame(()=>{scheduled=0;calculate();});}
 $('constraint-inputs').innerHTML=CONSTRAINT_TARGETS.map((t,i)=>
   '<div class="constraint-row"><label class="check"><input id="bind'+i+'" type="checkbox" '+
@@ -45,6 +156,8 @@ $('constraint-inputs').innerHTML=CONSTRAINT_TARGETS.map((t,i)=>
   '<input id="need'+i+'" type="hidden" value="0">')+'</div>').join('');
 $('corridor-inputs').innerHTML=CONSTRAINT_GROUPS.map((g,i)=>
   '<label>'+esc(g.label)+' · 추가 유입·유출 허용 (MW)<input id="room'+i+'" type="number" min="0" step="any" value="1000"></label>').join('');
+$('peak-corridor-inputs').innerHTML=CONSTRAINT_GROUPS.map((g,i)=>
+  '<label>'+esc(g.label)+' · 피크 추가 허용 (MW)<input id="peakRoom'+i+'" type="number" min="0" step="any" value="1000"></label>').join('');
 function renderConstraints(){
   $('constraint-results').innerHTML=CONSTRAINT_TARGETS.map((t,i)=>
     '<tr><td>'+esc(t.label)+'</td><td>'+esc(t.evidence)+'</td><td>'+
@@ -91,7 +204,11 @@ function renderMethod(){
     ['망 요금',s.tariffOn?[s.tarGen,s.tarCap,s.tarOther].map(v=>fmt(v,2)).join(' / ')+' 원/kWh':'미적용'],
     ['추가 거리비',fmt(s.fee,3)+' 원/kWh·100km'],['고정비',money(s.fixed)],
     ['총 도달량',mw(result.totalDelivered)],['선로 / 변압기 손실 변화',mw(result.lineLoss)+' / '+mw(result.trafoLoss)],
-    ['미활용량',mw(result.waste)],['추정 순편익',money(result.net)]
+    ['미활용량',mw(result.waste)],['추정 순편익',money(result.net)],
+    ...(flexSummary?[
+      ['ESS 왕복효율',fmt(read('essRte'),2)+'%'],['ESS 순편익',flexSummary.ess?money(flexSummary.ess.net):'입력 확인 필요'],
+      ['연산 이동 IT 에너지',mwh(flexSummary.compute.itMWh)],['연산 이동 순편익',money(flexSummary.compute.netBenefit)]
+    ]:[])
   ];
   $('method-current').innerHTML='<h3>현재 입력과 계산 결과</h3>'+pairs.map(([k,v])=>row(k,v)).join('');
 }
@@ -154,6 +271,7 @@ function calculate(){
   $('map-metro').textContent=mw(result.delivered[focusIndex]);
   $('map-metro-share').textContent='전체 도달 중 '+fmt(100*result.delivered[focusIndex]/Math.max(1e-9,result.totalDelivered))+'%';
   renderConstraints();
+  renderFlex(s);
   refreshFlow();
   drawBase();updateDetailValues();renderTable();renderMethod();
 }
@@ -369,16 +487,17 @@ function renderTable(){
 $('line-rows').onclick=e=>{const tr=e.target.closest('tr[data-i]');if(tr)select(Number(tr.dataset.i));};
 $('search').oninput=filterLines;
 $('prev').onclick=()=>{page--;renderTable();};$('next').onclick=()=>{page++;renderTable();};
-for(const id of [...Object.keys(defaults),'peak','tariffOn','dispatchFocus',
-  ...CONSTRAINT_TARGETS.flatMap((_,i)=>['bind'+i,'need'+i]),...CONSTRAINT_GROUPS.map((_,i)=>'room'+i)])$(id).addEventListener('input',schedule);
+for(const id of [...Object.keys(defaults),...Object.keys(flexDefaults),'peak','tariffOn','dispatchFocus',
+  ...CONSTRAINT_TARGETS.flatMap((_,i)=>['bind'+i,'need'+i]),...CONSTRAINT_GROUPS.flatMap((_,i)=>['room'+i,'peakRoom'+i])])$(id).addEventListener('input',schedule);
 $('flowMode').addEventListener('input',()=>{refreshFlow();drawBase();});
 $('flowThreshold').addEventListener('input',()=>{refreshFlow();drawBase();});
 $('reset-settings').onclick=()=>{
   for(const [id,v] of Object.entries(defaults))$(id).value=v;
+  for(const [id,v] of Object.entries(flexDefaults))$(id).value=v;
   $('peak').checked=false;$('tariffOn').checked=true;
   $('dispatchFocus').value='0';
   CONSTRAINT_TARGETS.forEach((t,i)=>{$('bind'+i).checked=i===0;if(t.group>=0)$('need'+i).value=2500;});
-  CONSTRAINT_GROUPS.forEach((_,i)=>$('room'+i).value=1000);
+  CONSTRAINT_GROUPS.forEach((_,i)=>{$('room'+i).value=1000;$('peakRoom'+i).value=1000;});
   $('flowMode').value='incremental';$('flowThreshold').value=5;refreshFlow();drawBase();
   $('valuePreset').value='peak16';$('fuelPreset').value='renewable';valueNote();
   overrides={};showDetail();schedule();
@@ -393,6 +512,26 @@ $('compare').onclick=()=>{
   $('comparison').innerHTML='<p>현재 발전비와 망 요금을 유지한 비교입니다. 회피 연료비와 SMP는 대안 가치 기준입니다.</p>'+rows.join('');
 };
 $('sensitivity-example').onclick=()=>{$('overloadTolerance').value=2;schedule();};
+$('run-flex-mix').onclick=()=>{
+  if(!model){$('flex-mix-results').textContent='계통 파일을 먼저 여세요.';return;}
+  if(scheduled){cancelAnimationFrame(scheduled);scheduled=0;calculate();}
+  const button=$('run-flex-mix');
+  button.disabled=true;$('flex-mix-results').textContent='배분 후보를 계산하고 있습니다.';
+  requestAnimationFrame(()=>setTimeout(()=>{
+    try{
+      const mix=optimizeFlexMix(scenario());
+      const rows=[['직접 송전',mix.direct],['ESS 후 송전',mix.ess],['연산 이동',mix.compute]];
+      $('flex-mix-results').innerHTML='<div class="table-wrap"><table><thead><tr><th>배분</th><th>잉여 사용 MWh</th>'+
+        '<th>공급·피크 절감 MWh</th><th>손실 MWh</th><th>순편익</th></tr></thead><tbody>'+
+        rows.map(([label,r])=>'<tr><td>'+esc(label)+'</td><td>'+fmt(r.used,2)+'</td><td>'+fmt(r.relief,2)+
+          '</td><td>'+(label==='연산 이동'?'해당 없음':fmt(r.loss,2))+'</td><td>'+money(r.net)+'</td></tr>').join('')+
+        '</tbody></table></div>'+row('남은 잉여',mwh(mix.unused))+row('통합 추정 순편익',money(mix.net),true)+
+        '<p class="muted">선택된 호남 투입 분포에서 직접 송전 예산 10분할과 ESS 예산 5분할 및 경계점을 탐색한 근사입니다.</p>';
+      mixHasRun=true;
+    }catch(e){$('flex-mix-results').textContent=e.message;}
+    finally{button.disabled=false;}
+  },0));
+};
 $('file').onchange=async e=>{
   const f=e.target.files[0];if(!f)return;
   try{setModel(JSON.parse(await f.text()));}catch(err){$('status').textContent='파일 오류 · '+err.message;}
@@ -406,9 +545,11 @@ function changeView(){
   $('simulator').hidden=method;$('methodology').hidden=!method;
   $('method-link').href=method?'#simulator':'#methodology';
   $('method-link').textContent=method?'시뮬레이터':'설명·근거';
-  window.scrollTo(0,0);
+  if(location.hash==='#flex-strategies'&&!method)requestAnimationFrame(()=>$('flex-strategies').scrollIntoView());
+  else window.scrollTo(0,0);
   if(!method)drawBase();
 }
 window.addEventListener('hashchange',changeView);
 changeView();
 requestAnimationFrame(animate);
+

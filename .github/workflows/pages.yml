@@ -24,9 +24,10 @@ jobs:
       - name: Prepare website
         run: |
           mkdir -p _site
-          cp index.html network.css network-app.js network-data.js network-engine.js network-congestion.js network-economics.js network-flow-view.js network-priority.js land.js _site/
+          cp index.html network.css network-app.js network-data.js network-engine.js network-congestion.js network-economics.js network-flow-view.js network-priority.js network-flex.js land.js _site/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
       - id: deployment
         uses: actions/deploy-pages@v4
+

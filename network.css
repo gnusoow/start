@@ -23,3 +23,21 @@ fieldset{border:0;border-top:1px solid var(--line);padding:12px 0 0;margin:17px 
 .constraint-row input[type=number],.controls fieldset>label>input[type=number]{display:block;width:100%;margin:4px 0}
 #corridor-inputs{grid-template-columns:1fr}
 #constraint-results td,#corridor-results td{white-space:normal;text-align:left;vertical-align:top}
+.flex-scenarios{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:16px 0}
+.flex-card{border:1px solid var(--line);border-radius:12px;background:#14212b;padding:15px;min-width:0}
+.flex-card h3{margin:3px 0 10px;font-size:18px;letter-spacing:-.5px}
+.flex-card .fields{gap:10px}
+.flex-results{margin-top:14px}
+.flex-card .muted{font-size:12px}
+#flex-strategies>h3{margin:18px 0 8px}
+.flex-shared{max-width:760px}
+.flex-details{margin-top:12px;color:var(--muted);font-size:13px}
+.flex-details summary{cursor:pointer;color:var(--accent)}
+.flex-mix{border-top:1px solid var(--line);margin-top:18px;padding-top:10px}
+.flex-mix h3{margin:4px 0}
+@media(max-width:760px){
+  .flex-scenarios{grid-template-columns:1fr}
+  .top{height:auto;min-height:70px;flex-wrap:wrap;gap:8px;padding-top:9px;padding-bottom:9px}
+  .topright{flex-wrap:wrap}
+}
+
