@@ -83,3 +83,30 @@ dialog{font-size:15px;max-height:90dvh}
   #result-body .metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(prefers-reduced-motion:reduce){.story-packet{animation:none;left:48%}}
+.choice-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
+.choice-grid .tech-choices{display:contents}
+.ai-choice{--tech:#70dfcf;background:#193b43;border-color:#3f837c;color:#a4f4e7}
+.ai-choice:hover{background:#24525a}
+.tech-dialog{width:min(680px,94vw);overscroll-behavior:contain}
+.guide-status{display:inline-block;background:#223346;border:1px solid #3c5165;color:#a9bfd1;border-radius:20px;padding:4px 10px;font-size:12px}
+.guide-status.is-applied{background:#173d39;border-color:#348376;color:#91e8d5}
+.guide-sections section{border-top:1px solid var(--line);padding:11px 0 4px}
+.guide-sections h3{color:#e1edf7;font-size:16px;margin:0 0 4px}
+.guide-sections p,.tech-dialog .preview p{line-height:1.65;color:#b8cada;font-size:14px;margin:0}
+.guide-example{border:1px solid #355469;background:#162b3b;border-radius:9px;padding:10px;margin:10px 0}
+.guide-example p{color:#b8cada;font-size:14px;line-height:1.6;margin:4px 0 0}
+.guide-params{margin-top:8px;padding-top:12px}
+.guide-params summary{font-size:15px;margin-bottom:6px}
+.guide-params .result-row,.tech-dialog .preview .result-row{font-size:13px}
+.tech-dialog .preview{margin-top:12px}
+.tech-dialog .tech-actions{position:sticky;bottom:-20px;z-index:3;background:#131f2e;border-top:1px solid #34495e;margin:12px -20px -20px;padding:12px 20px;justify-content:flex-end}
+.tech-actions .primary,.tech-actions .danger{min-width:100px}
+@media(max-width:1150px){.choice-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:720px){
+  .choice-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+  .tech-choice small{display:block;margin-left:auto;width:auto;font-size:10px}
+  .tech-choice{min-height:44px}
+  .tech-dialog .tech-actions{bottom:-20px;gap:6px}
+  .tech-actions button{font-size:12px;padding:8px}
+  .guide-sections p{font-size:13px}
+}

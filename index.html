@@ -15,7 +15,6 @@
     <div class="top-actions">
       <button id="restart">↺ 처음으로</button>
       <button id="open-details">상세 조절</button>
-      <button id="open-ai" class="ai-button">✦ AI 추천</button>
     </div>
   </header>
   <main class="lab">
@@ -33,8 +32,11 @@
         <div class="map-note">선택 가능한 경로는 점선으로 표시 · 지도는 선형 근사</div>
       </div>
       <div class="technology-tray">
-        <div class="tray-head"><div><span class="eyebrow">VIRTUAL LINKS</span><h2>가상 송전망 적용</h2></div><span>기술을 누르면 바로 적용됩니다</span></div>
-        <div id="tech-choices" class="tech-choices"></div>
+        <div class="tray-head"><div><span class="eyebrow">VIRTUAL LINKS</span><h2>가상 송전망 적용</h2></div><span>기술을 눌러 원리를 확인하고 적용하세요</span></div>
+        <div class="choice-grid">
+          <button id="open-ai" class="tech-choice ai-choice"><span class="tech-icon">✦</span><span>AI 추천 조합</span><small>최적화</small></button>
+          <div id="tech-choices" class="tech-choices"></div>
+        </div>
         <div id="active-routes" class="active-routes"></div>
       </div>
     </section>
@@ -67,7 +69,7 @@
     <div class="dialog-head"><div><span class="eyebrow">HOW IT WORKS</span><h2 id="tech-title"></h2></div><button id="close-tech" aria-label="원리 설명 닫기">×</button></div>
     <div id="tech-explain"></div>
     <div id="tech-effect" class="preview"></div>
-    <div class="editor-actions"><button id="tech-edit">용량·상세 수정</button><button id="tech-remove" class="danger">적용 취소</button><button id="tech-done" class="primary">지도 보기</button></div>
+    <div class="editor-actions tech-actions"><button id="tech-edit">용량·상세 수정</button><button id="tech-done">닫기</button><button id="tech-toggle" class="primary">적용하기</button></div>
   </dialog>
   <dialog id="details-dialog">
     <div class="dialog-head"><h2>상세 조절</h2><button id="close-details" aria-label="상세 조절 닫기">×</button></div>
