@@ -1,234 +1,243 @@
-import {NODES,SINKS,defaultLines,optimize,calibrateLines,MIX_DEFAULTS} from './engine.js';
-import {TRANSMISSION_STATS} from './statistics.js';
+import {clone,example,validateGrid,solveGrid,candidateResults,LIMITS} from './model.js';
+
 const $=id=>document.getElementById(id);
-let lines=defaultLines(), result, selected=null, running=true, timer;
-let mixLabel='';
-const freshOrigins=()=>defaultLines().map(()=>({capacity:'기본',km:'기본',r:'기본',x:'기본',congestion:'기본'}));
-let origins=freshOrigins();
-const fmt=(v,d=1)=>Number(v).toLocaleString('ko-KR',{maximumFractionDigits:d});
-const money=v=>{const a=Math.abs(v); return (v<0?'−':'')+(a>=1e8?fmt(a/1e8,2)+'억 원':a>=1e4?fmt(a/1e4,1)+'만 원':fmt(a,0)+'원');};
-function number(id,min,max) {
-  const raw=Number($(id).value);
-  return Math.min(max,Math.max(min,Number.isFinite(raw)?raw:min));
+const fmt=(n,d=1)=>Number.isFinite(n)?n.toLocaleString('ko-KR',{maximumFractionDigits:d}):'—';
+const mw=n=>fmt(n)+' MW';
+const krw=n=>Math.abs(n)>=1e8?fmt(n/1e8,2)+' 억 원':fmt(n,0)+' 원';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const storageKey='virtual-grid-lab-v1';
+let grid=example(),selected={kind:'line',id:'L8'},placing=false,drag=null,history=[],result=null,baseline=null;
+try {const saved=localStorage.getItem(storageKey);if(saved)grid=validateGrid(JSON.parse(saved));} catch {}
+const diagram=$('diagram');
+function remember(){history.push(clone(grid));if(history.length>40)history.shift();$('undo').disabled=!history.length;}
+function persist(){try{localStorage.setItem(storageKey,JSON.stringify(grid));}catch{}}
+function nextId(prefix,items){let i=1;while(items.some(x=>x.id===prefix+i))i++;return prefix+i;}
+function lineName(l){const name=id=>grid.nodes.find(n=>n.id===id)?.name??id;return name(l.from)+' ↔ '+name(l.to);}
+function field(label,name,value,{min=0,max=10000,step='any',type='number',full=false}={}){
+  return '<label class="field'+(full?' full':'')+'">'+esc(label)+'<input name="'+esc(name)+'" type="'+type+
+    '" value="'+esc(value)+'" '+(type==='number'?'min="'+min+'" max="'+max+'" step="'+step+'"':'maxlength="40"')+' required></label>';
 }
-function scenario() {
-  return {surplus:number('surplus',0,6000),hours:number('duration',.5,24),
-    peak:$('peak').checked,premium:number('premium',0,150),price:number('price',0,1000),
-    cost:number('cost',0,1000),fee:number('fee',0,100),fixed:number('fixed',0,1e9),
-    tariffOn:$('tar-on').checked,tarGen:number('tar-gen',0,100),tarCap:number('tar-cap',0,100),tarOther:number('tar-other',0,100),
-    demands:['d-cap','d-cen','d-yeo'].map(id=>number(id,0,10000))};
+function nodeOptions(chosen){
+  return grid.nodes.map(n=>'<option value="'+esc(n.id)+'" '+(n.id===chosen?'selected':'')+'>'+esc(n.name)+'</option>').join('');
 }
-// An intentionally simplified geographic outline, with schematic regional nodes.
-const coast='M 319 52 L 333 57 346 51 360 57 375 56 388 65 401 66 412 75 423 79 430 88 440 91 449 103 459 109 466 122 477 130 481 145 489 156 496 173 502 186 504 199 510 211 508 222 515 237 516 248 522 259 518 274 524 286 522 300 515 313 511 326 503 338 495 346 489 360 477 368 467 375 456 387 440 391 429 397 415 393 405 401 391 398 380 404 369 400 355 410 343 410 335 421 324 417 311 425 301 420 290 426 281 417 271 419 261 410 252 412 245 403 236 400 241 387 233 381 239 370 234 362 242 351 240 340 248 331 244 322 253 312 248 301 256 290 252 278 260 269 257 260 264 250 258 241 265 230 254 224 251 214 241 207 244 199 236 193 240 183 248 181 252 171 264 173 268 163 279 166 287 156 294 158 302 149 307 140 311 130 312 119 318 110 313 102 320 93 314 83 321 75 316 65 Z';
-function renderMap() {
-  const svg=$('map');
-  svg.innerHTML=`<defs>
-    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M32 0H0V32" fill="none" stroke="#29435b" stroke-width=".7" opacity=".48"/><circle cx="0" cy="0" r="1.2" fill="#38556c"/></pattern>
-    <linearGradient id="land" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#233b4c"/><stop offset="1" stop-color="#152b3b"/></linearGradient>
-    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="3"/></filter>
-    <clipPath id="landclip"><path d="${coast}"/></clipPath>
-  </defs>
-  <rect width="760" height="560" fill="#0b1b2c"/><rect width="760" height="560" fill="url(#grid)"/>
-  <g fill="#476782" opacity=".65" font-size="11" letter-spacing="2"><text x="95" y="270">서해</text><text x="577" y="260">동해</text><text x="490" y="480">남해</text></g>
-  <path d="${coast}" fill="url(#land)" stroke="#49677a" stroke-width="1.5"/>
-  <g clip-path="url(#landclip)" fill="none" stroke="#527084" stroke-width="1" opacity=".65" stroke-dasharray="4 4">
-    <path d="M250 169L315 190 355 180 402 190 470 171M258 237L306 226 344 248 391 232 430 247 517 228M242 302L290 289 323 310 370 298 416 310 519 287M326 310L347 349 343 420M406 245L414 291 406 333 425 390M371 80L376 125 399 147 401 190"/>
-  </g>
-  <g fill="#213949" stroke="#49677a" stroke-width="1.2"><path d="M288 482l10 -7 19 -3 15 3 5 6 -11 7 -20 4 -14 -3Z"/><path d="M237 416l7 -3 5 4 -6 5 -6 -2Z M257 432l5 -3 5 4 -7 3Z M274 438l5 -2 3 4 -5 2Z M452 408l7 -2 4 4 -7 3Z M542 194l4 -3 3 5 -4 3Z"/></g>
-  <text x="312" y="508" text-anchor="middle" fill="#7893a8" font-size="11">제주권</text>
-  <g transform="translate(698 44)" fill="#7391a8"><text x="0" y="0" text-anchor="middle" font-size="11">N</text><path d="M0 8L-5 26 0 22 5 26Z"/></g>
-  <g id="network-lines"></g><g id="network-nodes"></g>`;
-  const ns='http://www.w3.org/2000/svg';
-  const edges=$('network-lines');
-  for(let i=0;i<lines.length;i++) {
-    const l=lines[i], a=NODES[l.a], b=NODES[l.b], f=result.flow[i], active=Math.abs(f)>.01;
-    const from=f>=0?a:b, to=f>=0?b:a;
-    const d=`M ${from.x} ${from.y} L ${to.x} ${to.y}`;
-    const color=active?(result.loading[i]>.85?'#ffb96e':'#45dfdb'):'#527188';
-    const g=document.createElementNS(ns,'g');
-    g.setAttribute('class','grid-line');g.setAttribute('tabindex','0');g.setAttribute('role','button');
-    g.setAttribute('aria-label',`선로 ${l.id} ${a.name}에서 ${b.name}`);
-    g.innerHTML=`${active? `<path d="${d}" stroke="${color}" stroke-width="8" opacity=".23" filter="url(#glow)" fill="none"/>`:''}
-      <path class="line-main" d="${d}" stroke="${color}" stroke-width="${active?3.5:1.8}" opacity="${active?'.9':'.7'}" fill="none" ${active?'':'stroke-dasharray="5 5"'}/>
-      ${active?`<path class="flow-dash" d="${d}" stroke="#e6ffff" stroke-width="2.5" fill="none"/>`:''}
-      <path d="${d}" stroke="transparent" stroke-width="15" fill="none"/>`;
-    const choose=()=>{selected=i;showDetail();};
-    g.addEventListener('click',choose);g.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();choose();}});
-    edges.appendChild(g);
+function renderEditor(){
+  const host=$('editor');let n=selected.kind==='node'?grid.nodes.find(x=>x.id===selected.id):null;
+  let l=selected.kind==='line'?grid.lines.find(x=>x.id===selected.id):null;
+  if(selected.kind==='newNode') n={name:'새 모선',generation:0,cost:45,demand:0,value:150,x:selected.x,y:selected.y};
+  if(selected.kind==='newLine') l={from:grid.nodes[0].id,to:grid.nodes[1]?.id??'',capacity:300,reactance:.15,resistance:.015,capital:100,enabled:false,planned:true};
+  if(n){
+    const fresh=selected.kind==='newNode';
+    host.innerHTML='<h3>'+(fresh?'새 모선':'모선 · '+esc(n.name))+'</h3><form id="edit-form"><div class="fields">'+
+      field('모선 이름','name',n.name,{type:'text',full:true})+
+      field('발전 가능량 (MW)','generation',n.generation)+field('발전비 (원/kWh)','cost',n.cost,{max:5000})+
+      field('수요 (MW)','demand',n.demand)+field('공급 가치 (원/kWh)','value',n.value,{max:5000})+
+      '</div><div class="form-actions"><button class="primary" type="submit">'+(fresh?'모선 추가':'모선 적용')+'</button>'+
+      (fresh?'<button type="button" id="cancel-edit">취소</button>':'<button type="button" id="delete-item" class="danger">모선 삭제</button>')+'</div></form>';
+    $('edit-form').onsubmit=e=>{
+      e.preventDefault();const f=new FormData(e.currentTarget),name=String(f.get('name')).trim();
+      if(!name)return;
+      change(g=>{
+        const values={name,generation:+f.get('generation'),cost:+f.get('cost'),demand:+f.get('demand'),value:+f.get('value')};
+        if(fresh){const id=nextId('N',g.nodes);g.nodes.push({id,x:n.x,y:n.y,...values});selected={kind:'node',id};}
+        else Object.assign(g.nodes.find(x=>x.id===n.id),values);
+      });
+    };
+    if(!fresh)$('delete-item').onclick=()=>{
+      if(grid.nodes.length<=1){showNote('모선은 하나 이상 필요합니다.');return;}
+      if(confirm('이 모선과 연결된 선로를 함께 삭제할까요?'))change(g=>{
+        g.nodes=g.nodes.filter(x=>x.id!==n.id);g.lines=g.lines.filter(x=>x.from!==n.id&&x.to!==n.id);selected={kind:'node',id:g.nodes[0].id};
+      });
+    };
+  }else if(l){
+    const fresh=selected.kind==='newLine';
+    host.innerHTML='<h3>'+(fresh?'새 선로 후보':esc(lineName(l)))+'</h3><form id="edit-form"><div class="fields">'+
+      '<label class="field">시작 모선<select name="from">'+nodeOptions(l.from)+'</select></label>'+
+      '<label class="field">끝 모선<select name="to">'+nodeOptions(l.to)+'</select></label>'+
+      field('용량 (MW)','capacity',l.capacity,{min:1})+
+      field('건설비 (억 원)','capital',l.capital,{max:100000})+
+      field('리액턴스 (pu)','reactance',l.reactance,{min:.01,max:2})+
+      field('저항 (pu)','resistance',l.resistance,{max:1})+'</div>'+
+      '<label class="check"><input type="checkbox" name="enabled" '+(l.enabled?'checked':'')+'> '+(l.planned?'건설하여 사용':'선로 사용')+'</label>'+
+      '<p class="form-note">'+(l.planned?'신설 선로의 건설비가 연간 비용에 반영됩니다.':'기존 선로의 건설비는 매몰비용으로 처리합니다.')+'</p>'+
+      '<div class="form-actions"><button class="primary" type="submit">'+(fresh?'후보 추가':'선로 적용')+'</button>'+
+      (fresh?'<button type="button" id="cancel-edit">취소</button>':'<button type="button" id="delete-item" class="danger">선로 삭제</button>')+'</div></form>';
+    $('edit-form').onsubmit=e=>{
+      e.preventDefault();const f=new FormData(e.currentTarget);
+      if(f.get('from')===f.get('to')){showNote('서로 다른 모선을 선택하세요.');return;}
+      change(g=>{
+        const values={from:f.get('from'),to:f.get('to'),capacity:+f.get('capacity'),capital:+f.get('capital'),
+          reactance:+f.get('reactance'),resistance:+f.get('resistance'),enabled:f.has('enabled')};
+        if(fresh){const id=nextId('L',g.lines);g.lines.push({id,planned:true,...values});selected={kind:'line',id};}
+        else Object.assign(g.lines.find(x=>x.id===l.id),values);
+      });
+    };
+    if(!fresh)$('delete-item').onclick=()=>{if(confirm('선로를 설계에서 삭제할까요?'))change(g=>{
+      g.lines=g.lines.filter(x=>x.id!==l.id);selected={kind:'node',id:g.nodes[0].id};
+    });};
+  }else host.innerHTML='<p class="muted">배치도에서 모선 또는 선로를 선택하세요.</p>';
+  if($('cancel-edit'))$('cancel-edit').onclick=()=>{selected={kind:'node',id:grid.nodes[0].id};placing=false;renderEditor();draw();};
+}
+function renderSettings(){
+  const s=grid.settings;
+  $('settings-form').innerHTML='<div class="fields">'+field('연간 적용 시간 (h)','hours',s.hours,{max:8760})+
+    field('사업 수명 (년)','years',s.years,{min:1,max:100,step:1})+
+    field('할인율 (%)','discount',s.discount,{max:50})+field('연 유지비율 (%)','maintenance',s.maintenance,{max:30})+
+    '</div><button type="submit">경제성 설정 적용</button>';
+  $('settings-form').onsubmit=e=>{e.preventDefault();const f=new FormData(e.currentTarget);change(g=>{
+    g.settings={hours:+f.get('hours'),years:+f.get('years'),discount:+f.get('discount'),maintenance:+f.get('maintenance')};
+  });};
+}
+function showNote(message,error=false){$('calculation-note').textContent=message;$('calculation-note').classList.toggle('error',error);}
+function change(fn){
+  const previous=clone(grid),oldSelection=selected;
+  try{
+    fn(grid);validateGrid(grid);history.push(previous);if(history.length>40)history.shift();placing=false;
+    persist();render();
+  }catch(e){grid=previous;selected=oldSelection;showNote(e.message,true);}
+}
+function xy(e){
+  const point=diagram.createSVGPoint();point.x=e.clientX;point.y=e.clientY;
+  const p=point.matrixTransform(diagram.getScreenCTM().inverse());
+  return {x:Math.max(25,Math.min(975,p.x)),y:Math.max(25,Math.min(535,p.y))};
+}
+function draw(){
+  const positions=new Map(grid.nodes.map(n=>[n.id,n]));
+  const pairKey=l=>[l.from,l.to].sort().join('|');
+  const groups=new Map();for(const l of grid.lines){const k=pairKey(l);groups.set(k,(groups.get(k)||[]).concat(l.id));}
+  let edges='',labels='';
+  for(const l of grid.lines){
+    const a=positions.get(l.from),b=positions.get(l.to),v=result?.lines[l.id];
+    const dx=b.x-a.x,dy=b.y-a.y,len=Math.max(1,Math.hypot(dx,dy)),nx=-dy/len,ny=dx/len;
+    const group=groups.get(pairKey(l)),offset=(group.indexOf(l.id)-(group.length-1)/2)*36;
+    const cx=(a.x+b.x)/2+nx*offset,cy=(a.y+b.y)/2+ny*offset;
+    const path='M '+a.x+' '+a.y+' Q '+cx+' '+cy+' '+b.x+' '+b.y;
+    const reverse='M '+b.x+' '+b.y+' Q '+cx+' '+cy+' '+a.x+' '+a.y;
+    const active=l.enabled,loading=v?.loading??0,flow=v?.flow??0,chosen=selected.kind==='line'&&selected.id===l.id;
+    const color=!active?(l.planned?'#78b8f8':'#536473'):loading>=.9?'#ff8075':Math.abs(flow)>.01?'#4db69f':'#607888';
+    edges+='<g data-edge="'+esc(l.id)+'"><path class="edge-hit" d="'+path+'"/>'+
+      (chosen?'<path d="'+path+'" fill="none" stroke="#d2f7ec" stroke-width="11" opacity=".23"/>':'')+
+      '<path class="edge" d="'+path+'" stroke="'+color+'" stroke-width="'+(active?3+Math.min(1,loading)*4:2)+'" '+
+      (!active?'stroke-dasharray="9 8"':'')+'/>'+
+      (active&&Math.abs(flow)>.01?'<path class="edge flow-line" d="'+(flow>=0?path:reverse)+'" stroke="'+(loading>=.9?'#ffd0c6':'#b3ffe7')+'" stroke-width="3"/>':'')+
+      '</g>';
+    const tx=.25*a.x+.5*cx+.25*b.x,ty=.25*a.y+.5*cy+.25*b.y;
+    const label=active?l.id+' · '+fmt(Math.abs(flow),0)+' / '+fmt(l.capacity,0):l.id+' · '+(l.planned?'후보':'중지');
+    const width=Math.max(72,label.length*8.6+18);
+    labels+='<g class="edge-label" data-edge="'+esc(l.id)+'"><rect x="'+(tx-width/2)+'" y="'+(ty-12)+'" width="'+width+'" height="24" rx="8" '+
+      (chosen?'style="stroke:#66e5c3"':'')+'/><text x="'+tx+'" y="'+ty+'">'+esc(label)+'</text></g>';
   }
-  const labels=[[-15,31],[13,24],[-15,-22],[15,-14],[14,26]];
-  NODES.forEach((n,i)=>{
-    const color=n.type==='source'?'#ffbe70':n.type==='sink'?'#45dfdb':'#8db6ff';
-    const [dx,dy]=labels[i], anchor=dx<0?'end':'start';
-    const g=document.createElementNS(ns,'g');
-    g.innerHTML=`<circle cx="${n.x}" cy="${n.y}" r="15" fill="${color}" opacity=".12"/>
-      <circle cx="${n.x}" cy="${n.y}" r="9" fill="#102736" stroke="${color}" stroke-width="2"/>
-      <circle cx="${n.x}" cy="${n.y}" r="4" fill="${color}"/>
-      <text x="${n.x+dx}" y="${n.y+dy}" text-anchor="${anchor}" font-size="15" font-weight="700" fill="#e5f2fa" stroke="#112331" stroke-width="4" paint-order="stroke">${n.name}</text>`;
-    $('network-nodes').appendChild(g);
-  });
-  svg.classList.toggle('paused',!running);
-}
-function showDetail() {
-  if(selected===null) {$('line-detail').textContent='선로를 선택하면 흐름과 손실을 확인할 수 있습니다.';return;}
-  const l=lines[selected], f=result.flow[selected], a=NODES[f>=0?l.a:l.b], b=NODES[f>=0?l.b:l.a];
-  $('line-detail').textContent=`선로 ${l.id} · ${a.name} → ${b.name} · ${fmt(Math.abs(f))} MW · 손실 ${fmt(result.loss[selected],2)} MW · 가용용량 이용률 ${fmt(result.loading[selected]*100)}%`;
-}
-function buildTable() {
-  $('lines').innerHTML=lines.map((l,i)=>`<tr><td>${NODES[l.a].name} – ${NODES[l.b].name}</td>
-    ${[['capacity',0,20000,1],['km',1,2000,1],['r',0,100,.000000001],['x',.000000001,100,.000000001],['congestion',0,100,1]].map(([key,min,max,step])=>
-      `<td><input class="${key==='r'||key==='x'?'ratio':''}" aria-label="선로 ${l.id} ${key}" type="number" min="${min}" max="${max}" step="${step}" data-line="${i}" data-key="${key}" value="${l[key]}"></td>`).join('')}
-    <td id="f-${i}"></td><td id="l-${i}"></td><td id="c-${i}"></td><td id="u-${i}"></td></tr>`).join('');
-  $('lines').querySelectorAll('input').forEach(el=>el.addEventListener('change',()=>{
-    const i=Number(el.dataset.line), k=el.dataset.key;
-    const v=Math.min(Number(el.max),Math.max(Number(el.min),Number(el.value)||0));
-    el.value=v;lines[i][k]=v;
-    origins[i][k]='입력';
-    if(k==='km') {if(origins[i].r==='보정') origins[i].r='이전 보정';if(origins[i].x==='보정') origins[i].x='이전 보정';}
-    if(['r','x','km'].includes(k)) setMixStatus('선로값 수정됨 · 필요하면 다시 보정하세요.');
-    calculate();
-  }));
-}
-function setMixStatus(label) {mixLabel=label;$('mix-status').textContent=label;}
-const stat=(year,kv)=>TRANSMISSION_STATS.find(r=>r.year===Number(year)&&r.kv===Number(kv));
-const detailLabels=[
-  ['route',['가공 선로길이','지중 선로길이','수중 선로길이','계'],'m'],
-  ['circuit',['가공 회선길이','지중 회선길이','수중 회선길이','계'],'c-m'],
-  ['conductor',['가공 전선길이','지중 전선길이','수중 전선길이','계'],'m'],
-  ['supports',['철탑','철주','철관주(강관주)','콘크리트주','목관주','기타','계'],'기'],
-  ['insulators',['현수애자(볼형)','현수애자(클레비스형)','현수애자(내무형)','볼소켓(일반형)','볼소켓(내무형)','폴리머(일반형)','폴리머(내무형)','기타','계'],'개']
-];
-function showStats() {
-  const year=Number($('stat-year').value), records=TRANSMISSION_STATS.filter(r=>r.year===year).sort((a,b)=>b.kv-a.kv);
-  $('stat-rows').innerHTML=records.map(r=>`<tr><td>${r.kv} kV</td>
-    ${[...r.route,...[r.circuit[3],r.conductor[3]]].map(v=>`<td>${v==null?'—':fmt(v/1000,3)}</td>`).join('')}
-    <td>${r.supports[6]==null?'—':fmt(r.supports[6],0)}</td><td>${r.insulators[8]==null?'—':fmt(r.insulators[8],0)}</td></tr>`).join('');
-  const old=$('stat-kv').value;
-  $('stat-kv').innerHTML=records.map(r=>`<option value="${r.kv}">${r.kv} kV</option>`).join('');
-  $('stat-kv').value=records.some(r=>String(r.kv)===old)?old:String(records[0].kv);
-  showStatDetail();
-}
-function showStatDetail() {
-  const r=stat($('stat-year').value,$('stat-kv').value);
-  if(!r) return;
-  $('stat-detail').innerHTML=`<table class="comparison"><thead><tr><th>항목</th><th>원자료 값</th></tr></thead><tbody>
-    ${detailLabels.flatMap(([key,labels,unit])=>labels.map((label,i)=>`<tr><td>${label}</td><td>${r[key][i]==null?'—':fmt(r[key][i],6)+' '+unit}</td></tr>`)).join('')}
-    </tbody></table>`;
-}
-function mixConfig() {
-  return {circuits:Math.round(number('mix-circuits',1,30)),overheadR:number('mix-or',0,1),
-    overheadX:number('mix-ox',.001,2),cableR:number('mix-cr',0,1),cableX:number('mix-cx',.001,2)};
-}
-function applyMix(year, config) {
-  const record=stat(year,345);
-  lines=calibrateLines(lines,record,config);
-  origins.forEach(o=>{o.r='보정';o.x='보정';});
-  setMixStatus(`${year}년 345 kV 비율 적용 · ${config.circuits}회선 · 가공 ${config.overheadR}/${config.overheadX}, 케이블 ${config.cableR}/${config.cableX} Ω/km`);
-}
-function initStats() {
-  const years=[...new Set(TRANSMISSION_STATS.map(r=>r.year))].sort((a,b)=>b-a);
-  $('stat-year').innerHTML=years.map(y=>`<option value="${y}">${y}</option>`).join('');
-  showStats();
-  $('stat-year').addEventListener('change',showStats);
-  $('stat-kv').addEventListener('change',showStatDetail);
-  $('apply-mix').addEventListener('click',()=>{
-    applyMix(Number($('stat-year').value),mixConfig());buildTable();calculate();
-  });
-  applyMix(years[0],MIX_DEFAULTS);
-}
-function calculate() {
-  const s=scenario();
-  $('o-surplus').textContent=fmt(s.surplus,0)+' MW';
-  $('o-congestion').textContent=$('congestion').value+'%';
-  $('o-duration').textContent=fmt(s.hours)+' 시간';
-  $('o-premium').textContent=fmt(s.premium,0)+' 원/kWh';
-  $('premium').disabled=!s.peak;
-  try {result=optimize(lines,s);} catch(e) {$('line-detail').textContent=e.message;return;}
-  const energy=m=>fmt(m*s.hours,1)+' MWh';
-  $('m-curtail').textContent=energy(result.curtailed);
-  $('m-delivered').textContent=energy(result.totalDelivered);
-  $('m-loss').textContent=energy(result.totalLoss);
-  $('m-waste').textContent=energy(result.waste);
-  $('m-profit').textContent=money(result.net);
-  $('decision').textContent=result.source>1e-6?'우회 공급 선택':'미우회 선택';
-  $('economics').innerHTML=[['수요지 가치',result.value],['공급 변동비',result.generation],
-    ['선로 운영비',result.transit],['망 사용료',result.tariff],['고정비',result.fixed]].map(([k,v])=>`<div class="econ-item"><span>${k}</span><b>${money(v)}</b></div>`).join('')+
-    `<div class="econ-item" style="grid-column:1/-1"><span>권역별 도달량</span><b>${SINKS.map((n,i)=>NODES[n].name+' '+energy(result.delivered[i])).join(' · ')}</b></div>`;
-  lines.forEach((l,i)=>{
-    $('f-'+i).textContent=fmt(Math.abs(result.flow[i]));
-    $('l-'+i).textContent=fmt(result.loss[i],2);
-    $('c-'+i).textContent=money(Math.abs(result.flow[i])*l.km/100*s.fee*1000*s.hours);
-    const u=result.loading[i]*100;
-    $('u-'+i).innerHTML=`<span class="load-bar"><i style="width:${Math.min(100,u)}%;background:${u>85?'#ffbe70':'#45dfdb'}"></i></span>${fmt(u)}%`;
-  });
-  renderMap();showDetail();
-  $('current-lines').innerHTML=lines.map((l,i)=>`<tr><td>${NODES[l.a].name} – ${NODES[l.b].name}</td>
-    ${['capacity','km','r','x','congestion'].map(k=>`<td>${l[k]} <small class="origin">${origins[i][k]}</small></td>`).join('')}</tr>`).join('');
-  $('current-mix').textContent='마지막 R·X 보정 · '+mixLabel+' · 길이 변경 후에는 다시 보정하세요.';
-  $('current-scenario').innerHTML=[
-    ['잉여전력',fmt(s.surplus)+' MW','시나리오 가정'],['계산 시간',fmt(s.hours)+' 시간','시나리오 가정'],
-    ['혼잡도',$('congestion').value+'% (전체 적용 슬라이더)','시나리오 가정'],
-    ['수요 한도',s.demands.map((d,i)=>NODES[SINKS[i]].name+' '+fmt(d)+' MW').join(' · '),'시나리오 가정'],
-    ['피크 / 가산', (s.peak?'적용':'미적용')+' · '+fmt(s.premium)+' 원/kWh','시나리오 가정'],
-    ['기준 가치',fmt(s.price,2)+' 원/kWh','KPX 2025 육지 SMP'],
-    ['공급비 / 운영비',fmt(s.cost,2)+' 원/kWh · '+fmt(s.fee,2)+' 원/kWh·100km','시나리오 가정'],
-    ['망 사용료',(s.tariffOn?'적용':'미적용')+' · '+s.tarGen+' / '+s.tarCap+' / '+s.tarOther+' 원/kWh','2025년 요금 사례'],
-    ['고정비',money(s.fixed),'시나리오 가정']
-  ].map(([name,value,source])=>`<tr><td>${name}</td><td>${value}</td><td>${source} · 현재 입력</td></tr>`).join('');
-  $('comparisons').innerHTML=SINKS.map((n,i)=>{
-    const single=optimize(lines,{...s,demands:s.demands.map((d,j)=>i===j?d:0)});
-    return `<tr><td>${NODES[n].name}</td><td>${fmt(single.totalDelivered*s.hours)}</td>
-      <td>${fmt(single.totalLoss*s.hours,2)}</td><td>${money(single.value)}</td>
-      <td>${money(single.generation+single.transit+single.tariff+single.fixed)}</td>
-      <td style="color:var(--green)">${money(single.net)}</td></tr>`;
+  const buses=grid.nodes.map(n=>{
+    const v=result?.nodes.find(x=>x.id===n.id),chosen=selected.kind==='node'&&selected.id===n.id;
+    const kind=n.generation>0&&n.demand>0?'M':n.generation>0?'G':n.demand>0?'D':'T';
+    const color=kind==='G'?'#66e5c3':kind==='D'?'#ffad91':kind==='M'?'#bdadff':'#78b8f8';
+    const labelX=Math.max(78,Math.min(922,n.x)),labelY=n.y>490?n.y-42:n.y+42;
+    return '<g class="bus" data-node="'+esc(n.id)+'" tabindex="0" role="button" aria-label="'+esc(n.name)+' 편집">'+
+      (chosen?'<circle cx="'+n.x+'" cy="'+n.y+'" r="27" fill="none" stroke="#66e5c3" stroke-width="2"/>':'')+
+      '<circle cx="'+n.x+'" cy="'+n.y+'" r="20" fill="#122331" stroke="'+color+'" stroke-width="3"/>'+
+      '<text x="'+n.x+'" y="'+(n.y+5)+'" fill="'+color+'" font-size="15" font-weight="800">'+kind+'</text>'+
+      '<text class="bus-name" x="'+labelX+'" y="'+labelY+'">'+esc(n.name)+'</text>'+
+      '<text class="bus-sub" x="'+labelX+'" y="'+(labelY+17)+'">'+esc('발전 '+fmt(v?.generation??0,0)+' · 공급 '+fmt(v?.served??0,0)+' MW')+'</text></g>';
   }).join('');
+  diagram.innerHTML=edges+labels+buses;
+  diagram.parentElement.classList.toggle('placing',placing);
+  $('mode-hint').textContent=placing?'배치할 위치를 배치도에서 선택하세요.':'모선을 끌어 이동하고 선로를 선택해 편집하세요.';
 }
-function schedule(){clearTimeout(timer);timer=setTimeout(calculate,100);}
-['surplus','duration','premium','peak','price','cost','fee','fixed','tar-on','tar-gen','tar-cap','tar-other','d-cap','d-cen','d-yeo'].forEach(id=>{
-  $(id).addEventListener('input',schedule);
-  if($(id).type==='number') $(id).addEventListener('change',()=>{$(id).value=number(id,Number($(id).min),Number($(id).max));schedule();});
+function render(){
+  try{
+    result=solveGrid(grid);
+    const base=clone(grid);base.lines.forEach(l=>{if(l.planned)l.enabled=false;});baseline=solveGrid(base);
+    $('metric-served').textContent=mw(result.delivered);$('metric-demand').textContent='전체 수요 '+mw(result.demand);
+    $('metric-unserved').textContent=mw(result.unserved);$('metric-loss').textContent=mw(result.loss);
+    const delta=result.net-baseline.net;
+    $('metric-benefit').textContent=krw(delta);
+    $('metric-benefit').className=delta<-.01?'negative':'positive';
+    const imbalance=Math.abs(result.balance);
+    showNote('발전 '+mw(result.generation)+' = 공급 '+mw(result.delivered)+' + 손실 '+mw(result.loss)+
+      ' · 수지 오차 '+fmt(imbalance,6)+' MW'+(result.lossApproximationExcess>1e-4?
+      ' · 손실 근사에서 추가 손실이 발생해 결과 해석에 주의가 필요합니다.':''),
+      imbalance>1e-4||result.lossApproximationExcess>1e-4);
+    $('line-count').textContent=grid.lines.length+'개 선로';
+    $('line-table').innerHTML=grid.lines.map(l=>{
+      const v=result.lines[l.id],chosen=selected.kind==='line'&&selected.id===l.id;
+      return '<tr class="'+(chosen?'selected-row':'')+'"><td><button type="button" data-edit-line="'+esc(l.id)+'">'+esc(lineName(l))+'</button></td>'+
+        '<td><span class="status-tag '+(l.planned?'planned':'')+'">'+(l.planned?'신설 후보':'기존')+'</span></td>'+
+        '<td>'+mw(l.capacity)+'</td><td>'+mw(Math.abs(v?.flow??0))+'</td><td>'+fmt((v?.loading??0)*100)+'%</td>'+
+        '<td>'+mw(v?.loss??0)+'</td><td><input type="checkbox" data-toggle-line="'+esc(l.id)+'" aria-label="'+esc(lineName(l))+' 사용" '+(l.enabled?'checked':'')+'></td></tr>';
+    }).join('');
+    $('candidates').textContent='설계가 바뀌면 미건설 선로를 다시 평가하세요.';
+    $('undo').disabled=!history.length;draw();renderEditor();renderSettings();
+  }catch(e){showNote(e.message,true);}
+}
+diagram.addEventListener('pointerdown',e=>{
+  const bus=e.target.closest('[data-node]'),edge=e.target.closest('[data-edge]');
+  if(placing&&!bus&&!edge){const p=xy(e);placing=false;selected={kind:'newNode',...p};draw();renderEditor();return;}
+  if(bus){e.preventDefault();const id=bus.dataset.node,n=grid.nodes.find(x=>x.id===id);
+    selected={kind:'node',id};placing=false;drag={id,pointer:e.pointerId,start:xy(e),original:clone(grid),x:n.x,y:n.y,moved:false};
+    diagram.setPointerCapture(e.pointerId);draw();renderEditor();
+  }else if(edge){selected={kind:'line',id:edge.dataset.edge};placing=false;draw();renderEditor();}
 });
-$('congestion').addEventListener('input',()=>{
-  lines.forEach(l=>l.congestion=Number($('congestion').value));
-  origins.forEach(o=>o.congestion='입력');
-  $('lines').querySelectorAll('[data-key="congestion"]').forEach(el=>el.value=$('congestion').value);schedule();
+diagram.addEventListener('pointermove',e=>{
+  if(!drag||drag.pointer!==e.pointerId)return;
+  const p=xy(e),dx=p.x-drag.start.x,dy=p.y-drag.start.y,n=grid.nodes.find(x=>x.id===drag.id);
+  if(Math.hypot(dx,dy)>2)drag.moved=true;
+  if(drag.moved){n.x=Math.max(25,Math.min(975,drag.x+dx));n.y=Math.max(25,Math.min(535,drag.y+dy));draw();}
 });
-$('animate').addEventListener('click',()=>{
-  running=!running;$('map').classList.toggle('paused',!running);
-  $('animate').textContent=running?'Ⅱ 흐름 정지':'▷ 흐름 재생';
-  $('animate').setAttribute('aria-pressed',String(running));
+function endDrag(e){
+  if(!drag||drag.pointer!==e.pointerId)return;
+  if(drag.moved){history.push(drag.original);if(history.length>40)history.shift();persist();$('undo').disabled=false;}
+  drag=null;
+}
+diagram.addEventListener('pointerup',endDrag);diagram.addEventListener('pointercancel',endDrag);
+diagram.addEventListener('keydown',e=>{
+  if(e.key!=='Enter'&&e.key!==' ')return;
+  const n=e.target.closest('[data-node]'),l=e.target.closest('[data-edge]');
+  if(n||l){e.preventDefault();selected=n?{kind:'node',id:n.dataset.node}:{kind:'line',id:l.dataset.edge};placing=false;draw();renderEditor();}
 });
-let original=false;
-$('original').addEventListener('click',()=>{
-  original=!original;
-  if(original && !$('gist-frame').src) $('gist-frame').src='https://yskimpsl.github.io/GIST-test-system/grid_map_reconstructed.html';
-  $('map-wrap').hidden=original;$('original-map').hidden=!original;
-  $('original').textContent=original?'모의 지도':'원본 지도';
-  $('original').setAttribute('aria-pressed',String(original));
-  $('animate').disabled=original;
+$('add-node').onclick=()=>{
+  if(grid.nodes.length>=LIMITS.nodes){showNote('모선은 최대 '+LIMITS.nodes+'개까지 배치할 수 있습니다.',true);return;}
+  placing=!placing;selected={kind:'none'};draw();renderEditor();
+};
+$('add-line').onclick=()=>{
+  if(grid.nodes.length<2||grid.lines.length>=LIMITS.lines){showNote('선로 추가에 필요한 모선 또는 선로 수 한도를 확인하세요.',true);return;}
+  placing=false;selected={kind:'newLine'};draw();renderEditor();
+};
+$('line-table').addEventListener('click',e=>{
+  const b=e.target.closest('[data-edit-line]');if(b){selected={kind:'line',id:b.dataset.editLine};draw();renderEditor();}
 });
-$('reset').addEventListener('click',()=>{
-  const defaults={surplus:2500,congestion:30,duration:1,premium:30,price:112.73,cost:20,fee:.3,fixed:0,'tar-gen':1.92,'tar-cap':2.44,'tar-other':1.42,'d-cap':1800,'d-cen':650,'d-yeo':700};
-  Object.entries(defaults).forEach(([k,v])=>$(k).value=v);$('peak').checked=true;
-  $('tar-on').checked=true;
-  lines=defaultLines();origins=freshOrigins();selected=null;running=true;$('animate').textContent='Ⅱ 흐름 정지';
-  const mixFields={'mix-circuits':6,'mix-or':.0315,'mix-ox':.390,'mix-cr':.04,'mix-cx':.12};
-  Object.entries(mixFields).forEach(([k,v])=>$(k).value=v);
-  $('stat-year').value=Math.max(...TRANSMISSION_STATS.map(r=>r.year));showStats();
-  applyMix(Number($('stat-year').value),MIX_DEFAULTS);
-  if(original) $('original').click();
-  $('animate').setAttribute('aria-pressed','true');buildTable();calculate();
+$('line-table').addEventListener('change',e=>{
+  const id=e.target.dataset.toggleLine;if(id)change(g=>{g.lines.find(x=>x.id===id).enabled=e.target.checked;selected={kind:'line',id};});
 });
-$('export').addEventListener('click',()=>{
-  const s=scenario();
-  const rows=[['Grid Flow Lab','모의 결과'],['시간(h)',s.hours],['출력제어(MWh)',result.curtailed*s.hours],
-    ['도달(MWh)',result.totalDelivered*s.hours],['손실(MWh)',result.totalLoss*s.hours],
-    ['폐기(MWh)',result.waste*s.hours],['순편익(원)',result.net],['수요지 가치(원)',result.value],
-    ['공급비(원)',result.generation],['운영비(원)',result.transit],['망 사용료(원)',result.tariff],['고정비(원)',result.fixed],[],
-    ['선로','용량 MW','길이 km','R pu','X pu','혼잡 %','흐름 MW','손실 MW','이용률 %'],
-    ...lines.map((l,i)=>[NODES[l.a].name+'–'+NODES[l.b].name,l.capacity,l.km,l.r,l.x,l.congestion,result.flow[i],result.loss[i],result.loading[i]*100])];
-  const csv='\ufeff'+rows.map(row=>row.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(',')).join('\r\n');
-  const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
-  const a=document.createElement('a');a.href=url;a.download='grid-flow-results.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+$('undo').onclick=()=>{if(history.length){grid=history.pop();selected={kind:'node',id:grid.nodes[0].id};placing=false;persist();render();}};
+function loadExample(){const kind=$('preset').value;change(g=>{
+  const next=example(kind);Object.assign(g,next);selected={kind:'line',id:'L8'};
+});}
+$('reset').onclick=()=>{if(confirm('현재 설계를 선택한 예시로 초기화할까요? 되돌리기로 복원할 수 있습니다.'))loadExample();};
+$('preset').onchange=loadExample;
+$('export').onclick=()=>{
+  const blob=new Blob([JSON.stringify(grid,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob);
+  const a=document.createElement('a');a.href=url;a.download='virtual-grid-design.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
+$('import').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  try{if(f.size>1e6)throw Error('설계 파일이 너무 큽니다.');const loaded=validateGrid(JSON.parse(await f.text()));
+    change(g=>{Object.assign(g,loaded);selected={kind:'node',id:g.nodes[0].id};});
+  }catch(err){showNote('파일 오류 · '+err.message,true);}finally{e.target.value='';}
+};
+$('evaluate').onclick=()=>{
+  const host=$('candidates');host.textContent='후보 선로를 평가하고 있습니다.';
+  requestAnimationFrame(()=>setTimeout(()=>{
+    try{
+      const rows=candidateResults(grid,result);
+      if(!rows.length){host.textContent='평가할 미건설 선로가 없습니다.';return;}
+      host.innerHTML='<div class="candidate-list">'+rows.map(r=>{
+        const l=grid.lines.find(x=>x.id===r.id);
+        return '<div class="candidate"><div><b>'+esc(lineName(l))+'</b><div class="'+(r.benefit>=0?'positive':'negative')+'">연간 순편익 변화 '+krw(r.benefit)+
+          ' · 공급 변화 '+mw(r.service)+'</div></div><button type="button" data-build="'+esc(r.id)+'">건설 적용</button></div>';
+      }).join('')+'</div>';
+    }catch(e){host.textContent=e.message;}
+  },0));
+};
+$('candidates').addEventListener('click',e=>{
+  const b=e.target.closest('[data-build]');if(b)change(g=>{g.lines.find(x=>x.id===b.dataset.build).enabled=true;selected={kind:'line',id:b.dataset.build};});
 });
-initStats();buildTable();calculate();
+render();

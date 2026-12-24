@@ -3,347 +3,84 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Grid Flow Lab · 계통 흐름 분석</title>
-  <link rel="stylesheet" href="./network.css">
+  <meta name="theme-color" content="#101923">
+  <title>Virtual Grid Lab · 가상 송전망 설계</title>
+  <link rel="stylesheet" href="./style.css">
 </head>
 <body>
-  <header class="top"><div class="brand"><span class="mark">ϟ</span><div><strong>Grid Flow Lab</strong><small>POWER SYSTEM SIMULATOR</small></div></div>
-    <div class="topright"><a class="navbtn" href="#flex-strategies">ESS·연산</a><a id="method-link" class="navbtn" href="#methodology">설명·근거</a><span id="status" class="badge">계통 파일 대기</span><label class="filebtn">계통 파일 열기<input id="file" type="file" accept=".json,application/json" hidden></label></div>
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark" aria-hidden="true">ϟ</span><div><strong>Virtual Grid Lab</strong><small>TRANSMISSION DESIGN</small></div></div>
+    <div class="top-actions">
+      <button id="undo" type="button">되돌리기</button>
+      <label class="button file-button">설계 열기<input id="import" type="file" accept=".json,application/json" hidden></label>
+      <button id="export" type="button">설계 저장</button>
+    </div>
   </header>
-  <main id="simulator">
-    <section class="intro"><div class="eyebrow">KOREA GRID · OFFLINE ANALYSIS</div>
-      <h1>전력 흐름과 경제성 분석</h1><p>모선과 선로 연결을 따라 잉여전력의 전달 가능량, 손실과 순편익을 비교합니다.</p></section>
-    <div id="empty" class="notice">계통 자료를 열어 시작하세요. CSV에서 생성한 <b>grid-model.json</b>을 선택하면 이 브라우저에서만 처리합니다. 생성 방법은 아래 안내에 있습니다.</div>
-    <section class="metrics" aria-label="계산 결과">
-      <article><span>출력제어 잉여전력</span><strong id="m-surplus">—</strong><small>호남권 입력값</small></article>
-      <article><span>수요지 대체 공급량</span><strong id="m-delivered">—</strong><small>활성 후보 합계</small></article>
-      <article><span>추가 선로 손실량</span><strong id="m-loss">—</strong><small>기준 대비 변화</small></article>
-      <article><span>최종 미활용량</span><strong id="m-waste">—</strong><small>잉여전력 − 투입량</small></article>
-      <article class="profit"><span>추정 순편익</span><strong id="m-net">—</strong><small id="m-hours">설정 시간 기준</small></article>
+  <main>
+    <section class="intro">
+      <div><div class="eyebrow">VIRTUAL NETWORK WORKSPACE</div><h1>가상 송전망 설계실</h1>
+      <p>모선과 선로를 배치하고, 건설에 따른 공급량과 경제성 변화를 살펴보세요.</p></div>
+      <span class="pill"><i></i> 가상 계통</span>
     </section>
-    <div id="sensitivity-warning" class="notice" hidden>민감도 가정으로 기준 정격 초과 설비의 추가 조류를 허용했습니다. 실제 운전 가능량으로 해석할 수 없습니다.</div>
+    <section class="metrics" aria-label="계통 계산 결과">
+      <article><span>공급량</span><strong id="metric-served">—</strong><small id="metric-demand">전체 수요</small></article>
+      <article><span>미공급량</span><strong id="metric-unserved">—</strong><small>경제성 및 선로 제약 반영</small></article>
+      <article><span>선로 손실</span><strong id="metric-loss">—</strong><small>선로별 손실 합계</small></article>
+      <article class="accent"><span>연간 순편익 변화</span><strong id="metric-benefit">—</strong><small>신설 선로가 없는 기준 대비</small></article>
+    </section>
     <div class="workspace">
-      <section class="panel map-panel">
-        <div class="panel-head"><div><div class="eyebrow">NETWORK VIEW</div><h2>송전 계통 지도</h2></div>
-          <div class="map-actions"><button id="reset-map">지도 초기화</button><button id="animate" aria-pressed="true">흐름 정지</button></div></div>
-        <div class="flow-controls"><label>흐름 표시 <select id="flowMode"><option value="incremental">추가 조류 전체</option><option value="focus">우선 수요지 기여만</option><option value="total">기준 포함 총조류</option></select></label>
-          <label>표시 기준 <input id="flowThreshold" type="number" min="0" max="10000" step="1" value="5"> MW</label></div>
-        <div class="map-wrap"><canvas id="map" aria-label="모선 좌표와 선로 연결 지도"></canvas>
-          <div class="map-readouts" aria-live="polite">
-            <div><span>호남권 잉여전력</span><b id="map-surplus">—</b><small id="map-source">투입 —</small></div>
-            <div class="metro-readout"><span id="map-dest-label">우선 수요지 도달</span><b id="map-metro">—</b><small id="map-metro-share">전체 대비 —</small></div>
-          </div><div class="map-hint">선로 선택 · 휠 확대 · 드래그 이동</div></div>
-        <div id="flow-legend" class="legend"></div>
-        <p id="flow-note" class="muted flow-note"></p>
-        <div id="detail" class="detail">지도에서 선로를 선택하면 연결 모선과 입력값을 확인할 수 있습니다.</div>
+      <section class="board panel">
+        <div class="section-head">
+          <div><div class="eyebrow">NETWORK CANVAS</div><h2>송전망 배치도</h2></div>
+          <label class="preset">예시 계통
+            <select id="preset"><option value="bottleneck">병목 계통</option><option value="islands">분리 계통</option><option value="low-demand">낮은 수요</option></select>
+          </label>
+        </div>
+        <div class="canvas-tools">
+          <button id="add-node" type="button" class="primary">모선 배치</button>
+          <button id="add-line" type="button">선로 추가</button>
+          <button id="reset" type="button">예시로 초기화</button>
+          <span id="mode-hint" class="hint">모선을 끌어 위치를 바꾸거나 선로를 선택하세요.</span>
+        </div>
+        <div class="canvas-wrap">
+          <svg id="diagram" viewBox="0 0 1000 560" role="img" aria-label="편집 가능한 가상 송전망 배치도"></svg>
+        </div>
+        <div class="legend">
+          <span><i class="swatch flow"></i> 전력 흐름</span><span><i class="swatch hot"></i> 용량에 가까운 선로</span>
+          <span><i class="swatch plan"></i> 미건설 선로</span><span><i class="swatch off"></i> 사용 중지</span>
+        </div>
+        <p id="calculation-note" class="note" aria-live="polite"></p>
       </section>
-      <aside class="panel controls">
-        <div class="eyebrow">SCENARIO</div><h2>시나리오 설정</h2>
-        <fieldset><legend>잉여전력과 송전 여유</legend>
-          <label class="range-label" for="surplus">호남권 잉여전력 <output id="v-surplus"></output></label><input id="surplus" type="range" min="0" max="6000" step="50" value="2500">
-          <label class="range-label" for="congestion">잔여 여유용량 제한 <output id="v-congestion"></output></label><input id="congestion" type="range" min="0" max="100" step="1" value="20">
-          <small>기준 조류를 제외한 선로 여유 중 사용할 수 없는 비율입니다.</small>
-          <label>지속 시간 (h)<input id="hours" type="number" min="0" step="0.5" value="4"></label>
-          <label>기준 초과 선로 민감도 허용률 (%)<input id="overloadTolerance" type="number" min="0" max="100" step="0.5" value="0"></label>
-          <small>기준 초과 선로에만 추가 허용량을 가정합니다. 0%가 보수적 기본값입니다. 실제 안전 한도를 뜻하지 않습니다.</small>
-          <button id="sensitivity-example" type="button">2% 민감도 예시 적용</button>
-        </fieldset>
-        <fieldset><legend>수요측 제약 시나리오</legend>
-          <p class="muted">과거 수요측 유입 제약이 보고된 후보만 선택할 수 있습니다. 체크는 현재 혼잡이 확인됐다는 뜻이 아니라 해당 상황을 가정한다는 뜻입니다.</p>
-          <div id="constraint-inputs"></div>
-          <label class="select-label">지도 강조 수요지<select id="dispatchFocus"><option value="0">수도권</option><option value="2">부산</option><option value="auto">도달량 순</option></select></label>
-          <small>선택은 지도 표시만 바꿉니다. 충청·강원은 수요측 제약 근거가 부족해 배분에서 제외합니다.</small>
-        </fieldset>
-        <fieldset><legend>구간별 추가 조류 허용량</legend>
-          <p class="muted">과거 제약 구간을 기준으로 설정하는 시나리오입니다. 방향은 표에 설명한 가정이며 허용량은 실측값이 아닙니다.</p>
-          <div id="corridor-inputs" class="fields"></div>
-          <small><a href="#methodology">조사 자료와 계산 과정 보기</a></small>
-        </fieldset>
-        <fieldset><legend>가치와 비용</legend>
-          <label class="select-label">공급 가치 기준<select id="valuePreset"></select></label>
-          <small id="value-note"></small>
-          <div class="fields">
-          <label>공급 가치 (원/kWh)<input id="price" type="number" min="0" step="any" value="123.65"></label>
-          <label>수도권 추가 가치 (원/kWh)<input id="premium" type="number" min="0" step="any" value="0"></label>
-          </div>
-          <label class="check"><input id="peak" type="checkbox"> 별도 근거가 있는 수도권 추가 가치 적용</label>
-          <label class="select-label">발전원 연료비 기준<select id="fuelPreset"></select></label>
-          <div class="fields">
-          <label>발전 연료비 (원/kWh)<input id="cost" type="number" min="0" step="any" value="0"></label>
-          <label>변동 운영비 (원/kWh)<input id="variableOM" type="number" min="0" step="any" value="0"></label>
-          <label>추가 거리비 (원/kWh·100km)<input id="fee" type="number" min="0" step="any" value="0"></label>
-          <label>고정비 (원)<input id="fixed" type="number" min="0" value="0"></label>
-          </div><small>거리비는 계약상 추가 비용이 있을 때만 입력합니다.</small>
-          <label class="check"><input id="tariffOn" type="checkbox" checked> 한전 망 사용량 요금 사례 적용</label>
-          <div class="fields" id="tariff-fields" hidden>
-            <label>발전 측 (원/kWh)<input id="tarGen" type="number" min="0" step="any" value="1.92"></label>
-            <label>수도권 (원/kWh)<input id="tarCap" type="number" min="0" step="any" value="2.44"></label>
-            <label>기타 수요지 (원/kWh)<input id="tarOther" type="number" min="0" step="any" value="1.42"></label>
-          </div>
-        </fieldset>
-        <button id="reset-settings" class="wide">설정 초기화</button>
+      <aside class="panel inspector">
+        <div class="eyebrow">DESIGN SETTINGS</div><h2>설계 편집</h2>
+        <div id="editor"></div>
+        <details class="settings" open><summary>경제성 설정</summary><form id="settings-form"></form></details>
       </aside>
     </div>
-    <section class="panel results"><div class="eyebrow">CONSTRAINT SCREEN</div><h2>수요측 제약과 우회 제한</h2>
-      <p class="muted">과거 이력과 현재 제약은 다릅니다. 활성화한 후보에만 대체 공급을 허용하고, 다른 지역은 경유할 수 있습니다. 아래 MW는 제공 시험계통과 시나리오에서 계산됩니다.</p>
-      <div class="table-wrap"><table><thead><tr><th>지역</th><th>공개 이력</th><th>모델 부하 / 발전 감발 여지 MW</th><th>설정</th><th>대체 공급</th></tr></thead><tbody id="constraint-results"></tbody></table></div>
-      <p id="limit-note" class="notice"></p>
-      <div class="table-wrap"><table><thead><tr><th>제약 구간</th><th>이름 일치 선로 수</th><th>기준 방향 합계 MW</th><th>추가 변화 MW</th><th>허용 증가</th></tr></thead><tbody id="corridor-results"></tbody></table></div>
-      <p class="muted">구간 합계는 이름이 일치한 AC 선로의 부호 있는 합입니다. 실시간 계통운영 한계와 다릅니다. <a href="#methodology">조사 근거와 한계</a></p>
-      <h3>호남권 투입 위치 비교</h3>
-      <p class="muted">호남 전체 비례 투입과 전남·전북·광주 각각의 투입을 비교합니다. 선택된 분포에서 선로 조류를 다시 계산합니다.</p>
-      <div class="table-wrap"><table><thead><tr><th>투입 분포</th><th>정격 여유</th><th>대체 공급</th><th>순편익</th><th>선택</th></tr></thead><tbody id="source-comparisons"></tbody></table></div>
+    <section class="panel lower">
+      <div class="section-head"><div><div class="eyebrow">LINE INVENTORY</div><h2>선로 목록</h2></div><span id="line-count" class="muted"></span></div>
+      <div class="table-wrap"><table><thead><tr><th>선로</th><th>구분</th><th>용량</th><th>조류</th><th>이용률</th><th>손실</th><th>건설</th></tr></thead><tbody id="line-table"></tbody></table></div>
     </section>
-    <section class="panel results"><div class="eyebrow">ECONOMICS</div><h2>권역별 전달과 비용</h2>
-      <div class="result-grid"><div id="dest-results"></div><div id="cost-results"></div></div>
-      <p id="balance" class="muted"></p>
-      <button id="compare">가치 시나리오 비교</button>
-      <div id="comparison" class="muted" aria-live="polite"></div>
+    <section class="panel lower">
+      <div class="section-head"><div><div class="eyebrow">INVESTMENT ANALYSIS</div><h2>추가 선로 투자 비교</h2></div>
+      <button id="evaluate" type="button">미건설 선로 평가</button></div>
+      <p class="muted">현재 설계에 각 후보를 하나씩 추가했을 때의 연간 순편익 변화를 계산합니다.</p>
+      <div id="candidates" aria-live="polite" class="note">후보 선로를 추가한 뒤 평가할 수 있습니다.</div>
     </section>
-    <section class="panel results" id="flex-strategies">
-      <div class="eyebrow">GRIDFLEX · TIME & WORKLOAD SHIFT</div>
-      <h2>ESS와 연산 이동 시나리오</h2>
-      <p class="muted">같은 호남 잉여전력을 직접 송전하거나, 저장 후 피크에 공급하거나, 수도권 연산을 호남으로 옮기는 대안을 각각 비교합니다. 이 비교에서는 공통 잉여 기회비용을 발전비에 포함한 단가로 사용합니다.</p>
-      <div class="fields flex-shared">
-        <label>피크 지속 시간 (h)<input id="flexPeakHours" type="number" min="0" step="any" value="4"></label>
-        <label>피크 공급·회피 가치 (원/kWh)<input id="flexPeakValue" type="number" min="0" step="any" value="123.65"></label>
-        <label>잉여전력 기회비용 (원/kWh)<input id="surplusCost" type="number" min="0" step="any" value="0"></label>
-      </div>
-      <div class="flex-scenarios">
-        <article class="flex-card">
-          <div class="eyebrow">STORAGE</div><h3>호남 ESS 후 피크 공급</h3>
-          <div class="fields">
-            <label>충전 입력 기준 용량 (MWh)<input id="essCapacity" type="number" min="0" step="any" value="100"></label>
-            <label>충전·방전 출력 (MW)<input id="essPower" type="number" min="0" step="any" value="25"></label>
-            <label>왕복효율 (%)<input id="essRte" type="number" min="0" max="100" step="any" value="85"></label>
-            <label>피크 선로 여유 제한 (%)<input id="flexPeakCongestion" type="number" min="0" max="100" step="any" value="20"></label>
-            <label>설치비 (원/kWh)<input id="essCapex" type="number" min="0" step="any" value="325000"></label>
-            <label>사업 수명 (년)<input id="essLife" type="number" min="1" step="any" value="15"></label>
-            <label>연간 완전 충방전 횟수<input id="essCycles" type="number" min="1" step="any" value="365"></label>
-          </div>
-          <details class="flex-details"><summary>피크 구간별 추가 허용량</summary><div id="peak-corridor-inputs" class="fields"></div></details>
-          <div id="ess-results" class="flex-results" aria-live="polite"></div>
-          <p class="muted">방전 시 기존 지도 모델의 선로 제약과 손실을 적용합니다. 피크 시간의 실제 조류 자료가 없어 현재 시험계통 기준 조류와 선택한 호남 투입 분포를 사용합니다.</p>
-        </article>
-        <article class="flex-card">
-          <div class="eyebrow">COMPUTE</div><h3>수도권 연산을 호남으로 이동</h3>
-          <div class="fields">
-            <label>수도권 대상 연산 IT 부하 (MW)<input id="computeIT" type="number" min="0" step="any" value="100"></label>
-            <label>이동 가능 비율 (%)<input id="computeShare" type="number" min="0" max="100" step="any" value="35"></label>
-            <label>수도권 PUE<input id="pueMetro" type="number" min="1" step="0.01" value="1.56"></label>
-            <label>호남 PUE<input id="pueHonam" type="number" min="1" step="0.01" value="1.56"></label>
-            <label>연산 이전비 (원/kWh IT)<input id="computeCost" type="number" min="0" step="any" value="0"></label>
-          </div>
-          <div id="compute-results" class="flex-results" aria-live="polite"></div>
-          <p class="muted">피크에 수도권에서 수행할 수 있었던 같은 연산을 호남의 잉여 시간에 실행한다고 가정합니다. PUE는 전체 시설 전력 / IT 전력입니다.</p>
-        </article>
-      </div>
-      <h3>같은 잉여전력 기준 비교</h3>
-      <div class="table-wrap"><table><thead><tr><th>대안</th><th>잉여 사용 MWh</th><th>공급·피크 절감 MWh</th><th>손실 MWh</th><th>남은 잉여 MWh</th><th>추정 순편익</th></tr></thead><tbody id="flex-compare"></tbody></table></div>
-      <p id="flex-winner" class="notice"></p>
-      <p class="muted">연산 이동의 피크 절감량은 공급 전력이 아니라 이동한 작업의 수도권 시설 부하입니다. 대안별 결과는 합산할 수 없습니다. <a href="#methodology">계산식과 출처</a></p>
-      <div class="flex-mix">
-        <h3>통합 배분</h3>
-        <p class="muted">직접 송전, ESS 충전, 연산 이동이 하나의 잉여전력을 나누어 쓰도록 배분합니다. 시간 구간별 일정 출력과 현재 선택한 호남 투입 분포를 가정합니다.</p>
-        <button id="run-flex-mix" type="button">통합 배분 계산</button>
-        <div id="flex-mix-results" aria-live="polite" class="flex-results"></div>
-      </div>
-    </section>
-    <section class="panel results"><div class="panel-head"><div><div class="eyebrow">LINE REGISTER</div><h2>선로별 입력과 흐름</h2></div>
-      <input id="search" type="search" placeholder="선로 또는 모선 검색" aria-label="선로 검색"></div>
-      <div class="table-wrap"><table><thead><tr><th>선로 / 연결</th><th>kV</th><th>km</th><th>R (pu)</th><th>X (pu)</th><th>정격 MVA</th><th>기준 MW</th><th>변화 MW</th><th>이용률</th></tr></thead><tbody id="line-rows"></tbody></table></div>
-      <div class="pager"><button id="prev">이전</button><span id="page">—</span><button id="next">다음</button></div>
-    </section>
-    <section class="panel sources"><div class="eyebrow">METHOD & SOURCES</div><h2>입력값과 출처</h2>
-      <p>제공된 계통 파일의 연결과 값을 사용한 오프라인 근사입니다. 공개 시험계통은 실시간 계측망이나 운영 지시 시스템이 아닙니다.</p>
-      <div class="source-list">
-        <p><b>모선·지도</b> · 제공된 bus.csv의 이름, 권역, 전압, 위도·경도. 선은 모선 좌표를 직선으로 연결하며 실제 지상 경로를 나타내지 않습니다. 해안과 국경 배경은 <a href="https://www.naturalearthdata.com/downloads/50m-cultural-vectors/50m-admin-0-countries/" target="_blank" rel="noopener">Natural Earth 1:50m</a> 자료입니다.</p>
-        <p><b>선로·변압기</b> · line.csv, trafo2w.csv, trafo3w.csv의 연결, R·X, 정격, 길이. 3권선은 별형 등가로 변환합니다. HVDC 표기 선로는 고정 연결로 표시하고 AC 조류 계산에서 제외합니다.</p>
-        <p><b>발전·수요</b> · gen.csv의 호남 태양광·풍력 여유출력과 대상 지역 화력 감발 여지 비중으로 주입·인출을 분배합니다. load.csv는 권역별 상한 계산에 사용합니다. case.csv의 주파수와 버전을 사용합니다. 기준 각도는 bus.csv의 va_deg입니다.</p>
-        <p><b>계산</b> · 100 MVA 기준을 가정한 선형 DC 조류와 PTDF를 사용합니다. 추가 손실은 R × (변경 조류² − 기준 조류²) / 100으로 계산합니다. 손실은 사후 보정하며 조류에 재주입하지 않습니다. 정격 MVA는 역률 1에서 MW 한도로 근사합니다.</p>
-        <p><b>제약</b> · 기존 과부하는 악화시키지 않고, 혼잡도는 남은 여유용량을 줄입니다. HVDC 운전 변경, 전압·무효전력, 고장 시 안정도, 발전기 기동·램프 제약은 계산하지 않습니다. 권역 배분은 격자 탐색과 주변 재탐색의 근사해입니다.</p>
-        <p><b>공급 가치</b> · 기본 123.65원/kWh는 2025년 육지 16시 시간대 연평균 SMP입니다. 4시 87.26, 11시 126.12, 연평균 112.73원/kWh도 같은 통계에서 가져왔습니다. 수도권만의 가격이나 확정 피크 가격은 아닙니다. 별도 수도권 추가 가치는 기본 0원입니다. 회피 연료비 선택은 SMP 대신 해당 발전원 연료비만 가치로 사용합니다. <a href="https://new.kpx.or.kr/boardDownload.es?bid=0089&amp;list_no=77105&amp;seq=3#page=49" target="_blank" rel="noopener">전력거래소 2025 전력시장 통계 1-2-2</a></p>
-        <p><b>발전비</b> · 태양광·풍력의 연료비는 0으로 두었습니다. 원자력 6.40, 유연탄 66.89, LNG 120.57원/kWh는 2025년 9월 발전원별 연료비 사례입니다. 발전기별 증분비용과 다를 수 있습니다. 변동 운영비는 별도 입력하며 기본 0은 비용 미반영을 뜻합니다. <a href="https://kind.krx.co.kr/external/2025/11/24/000522/20251124001355/10002.htm" target="_blank" rel="noopener">연료비 표</a> · <a href="https://epsis.kpx.or.kr/epsisnew/selectEkmaFucUpfChart.do?menuId=040100" target="_blank" rel="noopener">전력거래소 연료비 통계</a></p>
-        <p><b>망 이용비</b> · 한전 요금표 사례의 비수도권 발전 1.92, 수도권 수요 2.44, 비수도권 수요 1.42원/kWh를 적용합니다. 기본요금은 계약전력과 월별 조건에 따라 별도 고정비로 입력하세요. 거리비는 추가 계약비용이 있을 때만 적용합니다. 사회적 비용 분석에서는 망 요금이 이전지출일 수 있습니다. <a href="https://cyber.kepco.co.kr/ckepco/front/jsp/CO/H/htmlView/COHAHP00901.jsp" target="_blank" rel="noopener">한전 송전이용요금표</a> · <a href="https://cyber.kepco.co.kr/ckepco/front/jsp/CY/H/C/CYHCHP00604.jsp" target="_blank" rel="noopener">이용규정</a></p>
-        <p><b>참고</b> · <a href="https://psl.gist.ac.kr/psl/sub01_100933.do" target="_blank" rel="noopener">GIST 전력망 지도</a> · <a href="https://psl.gist.ac.kr/prog/bbsArticle/BBSMSTR_000000012527/list.do" target="_blank" rel="noopener">GIST 시험계통 자료</a> · <a href="https://arxiv.org/abs/2606.12791" target="_blank" rel="noopener">GIST Korea 시험계통 논문</a>. 100 MVA 기준은 제공된 case.csv에 명시되지 않아 동일 계열 문헌을 참고해 가정했습니다.</p>
-        <p><b>파일 생성</b> · 저장소에서 NumPy 설치 후 <code>python prepare-grid.py CSV폴더 grid-model.json</code>을 실행하세요. 생성 파일을 위에서 열면 됩니다. 자료는 외부 서버로 전송하지 않습니다.</p>
-      </div>
-    </section>
+    <details class="panel lower method">
+      <summary>계산 방법과 가정</summary>
+      <p>모든 모선과 선로는 가상 설계값입니다. 모선별 발전 가능량과 수요, 발전비와 공급 가치를 입력합니다. 선로의 용량, 저항, 리액턴스와 건설비를 조절할 수 있습니다.</p>
+      <pre>선로 조류 Fᵢⱼ = 100 × (θᵢ − θⱼ) / Xᵢⱼ
+선로 손실 Lᵢⱼ ≈ Rᵢⱼ × Fᵢⱼ² / 100
+모선 발전 − 공급 − 순유출 − 연결 선로 손실의 절반 = 0
+연간 운영 편익 = (공급 가치 − 발전비) × 1,000 × 연간 시간
+연간 순편익 = 운영 편익 − 연간 환산 건설비 − 유지비</pre>
+      <p>기준 용량은 100 MVA입니다. 직류 조류 근사로 연결과 리액턴스에 따른 흐름을 계산합니다. 손실은 6개 구간의 직선으로 근사해 양 끝 모선에 절반씩 배분합니다. 전압, 무효전력과 고장 시 안정도는 계산하지 않습니다.</p>
+      <p>건설비는 신설 선로에만 적용하고 할인율과 수명으로 연간 환산합니다. 유지비는 건설비의 연간 비율입니다. 연간 시간은 같은 상태가 지속되는 시간을 뜻합니다. 순편익 변화의 기준은 현재 사용 중인 기존 선로만 있는 계통입니다.</p>
+      <p>공급 가치는 미공급을 줄이는 편익을 나타내는 시나리오 입력값입니다. 실제 전력시장 가격이나 실측값을 뜻하지 않습니다. 선로 후보 평가는 하나씩 추가한 결과이며 전체 조합의 최적성을 보장하지 않습니다.</p>
+    </details>
   </main>
-  <main id="methodology" hidden>
-    <section class="intro"><div class="eyebrow">METHOD & EVIDENCE</div><h1>시스템 설명과 산정 근거</h1>
-      <p>입력 자료, 추정 과정, 가정과 계산 결과를 확인합니다. 현재 시나리오 변경 사항도 아래에 반영됩니다.</p>
-      <a class="navbtn" href="#simulator">시뮬레이터로 돌아가기</a></section>
-    <section class="panel results"><div class="eyebrow">GRIDFLEX METHOD</div><h2>ESS와 연산 이동 계산</h2>
-      <p>잉여 시간과 피크 시간을 각각 일정한 출력의 구간으로 가정합니다. 직접 송전, ESS, 연산 이동은 같은 잉여전력을 사용하는 개별 대안 또는 통합 배분으로 계산합니다.</p>
-      <pre>잉여 에너지 = 잉여 MW × 잉여 시간
-사용 가능 잉여 = min(잉여 MW, 선택된 호남 발전 여유 MW) × 잉여 시간
-ESS 최대 충전 = min(사용 가능 잉여, 충전 입력 기준 용량, 충전 출력 × 잉여 시간)
-ESS 최대 방전 = 최대 충전 × 왕복효율
-피크 주입 상한 = min(방전 출력, 최대 방전 / 피크 시간)
-실제 충전 = 계통 주입 에너지 / 왕복효율
-ESS 변환 손실 = 실제 충전 − 계통 주입 에너지
-도달 에너지 = 계통 주입 에너지 − 선로·변압기 손실 변화
-ESS 비용 단가 = 설치비 / (수명 × 연간 완전 충방전 횟수)
-                + 설치비 × 연간 고정 운영비율 / 연간 완전 충방전 횟수</pre>
-      <p>ESS 주입은 선택된 호남 투입 분포의 PTDF와 현재 시험계통 기준 조류를 사용합니다. 피크 선로 제한과 구간별 허용량은 별도로 설정합니다. 실제 ESS 위치, 시간별 계통 조류와 운전 한계는 자료가 없어 반영하지 못합니다. 선로 손실은 기존 계통 모델의 기준 대비 변화입니다. 비용 단가는 할인율 없이 설치비와 고정 운영비를 완전 충방전 횟수에 배분한 근사이며, 입력한 잉여 기회비용과 망 요금을 함께 반영합니다.</p>
-      <pre>이동 IT 에너지 = min(IT MW × 이동 비율 × min(잉여 시간, 피크 시간),
-                     사용 가능 잉여 / 호남 PUE)
-호남 시설 소비 = 이동 IT 에너지 × 호남 PUE
-수도권 피크 절감 = 이동 IT 에너지 × 수도권 PUE
-순 전력수요 감소 = 수도권 피크 절감 − 호남 시설 소비
-연산 순편익 = 수도권 절감 × 공급 가치 − 호남 소비 × 잉여 기회비용
-              − 이동 IT 에너지 × 연산 이전비</pre>
-      <p>같은 작업에 필요한 IT 에너지가 두 지역에서 같고, 호남에서 해당 시간에 실행할 용량이 있다고 가정합니다. 피크 절감은 실제 전력을 수도권에 보낸 양이 아닙니다. 공급 가치는 입력한 가격 대용값이며 실제 계약 수익이나 계통 전체의 확정 편익을 뜻하지 않습니다.</p>
-      <pre>통합 순편익 = 직접 송전 순편익 + ESS 순편익 + 연산 이동 순편익
-직접 송전 사용 + ESS 충전 + 호남 연산 소비 ≤ 사용 가능 잉여
-최종 미활용 = 입력 잉여 에너지 − 세 대안의 실제 잉여 사용 합계</pre>
-      <p>통합 계산은 직접 송전 예산 10분할, ESS 예산 5분할과 용량 경계점을 탐색합니다. 남은 에너지는 연산 이전의 한계편익이 양수일 때만 사용합니다. 직접 송전과 ESS 피크 방전은 서로 다른 시간에 발생한다고 가정합니다. 전역 최적해와 연간 투자 수익률은 보장하지 않습니다.</p>
-      <div class="source-list">
-        <p><b>ESS 효율·운영비</b> · <a href="https://atb.nlr.gov/electricity/2024b/utility-scale_battery_storage" target="_blank" rel="noopener">NREL 2024 ATB</a>의 85% 왕복효율, 15년, 하루 1회, 연간 고정 운영비 CAPEX 2.5%를 기본 예시로 사용합니다. 국내 설비 보증값은 아닙니다.</p>
-        <p><b>ESS 설치비</b> · <a href="https://www.eugenefn.com/common/files/amail/20251124_B20_bhh1026_1263.pdf#page=16" target="_blank" rel="noopener">유진투자증권 2025 자료 16쪽</a>의 에너지경제연구원 인용값: 2024년 국내 삼원계 10 MW / 4시간 사례 32.5만 원/kWh. 사업별 견적이 아닌 추정 참고값입니다.</p>
-        <p><b>연산 이동</b> · <a href="https://eepublicdownloads.blob.core.windows.net/public-cdn-container/clean-documents/Reports/2026/FINAL_ENTSO-E_Data_Centres_260430.pdf#page=21" target="_blank" rel="noopener">ENTSO-E 2026 보고서</a>는 작업별 시간·지역 이동 제약을 설명합니다. 기본 35%는 <a href="https://ember-energy.org/latest-insights/data-centres-for-grids-the-potential-impact-of-flexibility/" target="_blank" rel="noopener">Ember의 AI 학습 용량 가정</a>으로, 전체 데이터센터의 실측 비율이 아닙니다.</p>
-        <p><b>PUE</b> · <a href="https://datacenter.uptimeinstitute.com/rs/711-RIA-145/images/2024.GlobalDataCenterSurvey.Report.pdf#page=7" target="_blank" rel="noopener">Uptime Institute 2024 조사</a>의 세계 평균 1.56을 두 지역에 동일 적용합니다. 지역별 실제값은 직접 입력하세요. 초기 IT 부하, 설비 용량, 이전비와 잉여 기회비용은 시나리오 가정입니다.</p>
-        <p><b>피크 가치</b> · 기본 123.65원/kWh는 <a href="https://new.kpx.or.kr/boardDownload.es?bid=0089&amp;list_no=77105&amp;seq=3#page=49" target="_blank" rel="noopener">전력거래소 2025년 육지 16시 평균 SMP</a>입니다. 피크 지역별 한계비용이나 확정 수익은 아닙니다.</p>
-      </div>
-    </section>
-    <section class="panel results"><h2>시스템 개요</h2>
-      <p>호남권의 추가 재생에너지 출력을 사용하고, 수요측 제약 후보 권역의 기존 화력 출력을 줄이는 대체 공급을 검토합니다. 현재 수요가 실제로 미충족이라는 뜻은 아닙니다. 활성화하지 않은 지역은 목적지가 될 수 없으며, 물리적 조류는 해당 지역을 경유할 수 있습니다.</p>
-      <p>전력은 선로의 임피던스와 연결에 따라 분산됩니다. 지도는 경유 선로를 포함한 추가 조류를 보여줍니다. 특정 경로로 전류를 강제로 보내거나 실제 계통을 제어하지 않습니다.</p>
-      <p>호남 전체 비례 투입과 전남·전북·광주별 투입의 선로 민감도를 각각 계산해 순편익이 큰 후보를 선택합니다. 각 후보의 발전기 정격 여유로 투입을 제한합니다. 지역별 실제 출력제어량은 확인되지 않아 각 투입 분포는 가정입니다. 모든 발전기 조합의 전역 최적해를 보장하지 않습니다.</p>
-      <div id="method-model" class="notice">계통 파일을 열면 자료별 수치가 표시됩니다.</div>
-    </section>
-    <section class="panel results"><h2>공개 자료로 확인한 제약</h2>
-      <p>대한상의 SGI 2024년 보고서 표 6은 전력거래소 자료를 인용해 8개 제약 개소를 정리했습니다. 과거 관리 대상의 목록이며, 지금 모든 개소에서 혼잡이 발생한다는 의미는 없습니다.</p>
-      <div class="table-wrap"><table class="method-table"><thead><tr><th>구분</th><th>보고된 선로 예시</th><th>해석과 적용</th></tr></thead><tbody>
-        <tr><td>수도권 융통</td><td>신중부–신안성, 신태백–신가평, 아산–화성 등</td><td>수요측 유입 제약 후보</td></tr>
-        <tr><td>인천 유출</td><td>신김포–서/신인천, 가정–신가좌</td><td>유출 제약 · 인천의 미충족 수요 근거 아님</td></tr>
-        <tr><td>호남–충청 융통</td><td>신옥천–세종, 청양–신탕정</td><td>통과 구간 제약 · 충청 추가 수요로 판정하지 않음</td></tr>
-        <tr><td>부산 유입</td><td>고리–신양산, 신울산–북부산 등</td><td>수요측 유입 제약 후보</td></tr>
-        <tr><td>충청 내부</td><td>아산–예산</td><td>방향과 수요측 부족 여부 미확인</td></tr>
-        <tr><td>신서천 화력 유출</td><td>서천–옥산, 관창–청양</td><td>발전지 유출 제약</td></tr>
-        <tr><td>전북 내부</td><td>동군산–장항, 동군산–군산</td><td>내부 제약 · 수요측 부족 여부 미확인</td></tr>
-        <tr><td>제주 HVDC 유입</td><td>해남–제주, 진도–서제주</td><td>직류 운전 고정으로 배분 대상 제외</td></tr>
-      </tbody></table></div>
-      <p>전력거래소의 2026년 10월 설명자료는 수도권 하계 융통 한계량을 2024년 13.3 GW, 2025년 14.3 GW, 2026년 17.9 GW로 제시합니다. 계절 운영계획 한계량이며 실시간 여유량이 아닙니다. 화면의 이름 일치 선로 합계는 직류 연결과 실제 운영 산식을 완전히 재현하지 않아 이 값을 그대로 적용하지 않습니다. <a href="https://kpx.or.kr/boardDownload.es?bid=0042&amp;list_no=78430&amp;seq=1#page=5">전력거래소 설명자료</a></p>
-      <p>수도권 주요 7개 송전망의 과부하로 보도된 시간은 2024년 5,751시간, 2025년 4,864시간입니다. 보도된 2년 평균 5,256시간은 두 수치의 단순평균 5,307.5시간과 달라 평균을 적용하지 않았습니다. 다른 권역에 같은 기준의 연간 시간을 확인하지 못해 전국 빈도 순위는 산출하지 않았습니다.</p>
-      <p>2026년 11월 에너지공단 브리핑은 2025년 상반기 육지 출력제어 164 GWh, 호남·동해안 등을 포함한 계통관리 변전소 189곳을 정리했습니다. 출력제어에는 전국 수급 불균형과 국지적 송전 제약이 함께 포함될 수 있습니다. 2026년 수도권 데이터센터 신청 601곳 중 적기 공급 가능 40곳은 향후 접속 계획 수치입니다.</p>
-      <h3>수요 규모 비교</h3>
-      <div class="table-wrap"><table class="method-table"><thead><tr><th>권역</th><th>2025 판매 TWh</th><th>전국 비중</th><th>발전 − 판매 TWh</th></tr></thead><tbody>
-        <tr><td>수도권</td><td>222.8</td><td>40.6%</td><td>−87.8</td></tr>
-        <tr><td>영남</td><td>148.1</td><td>26.9%</td><td>+74.5</td></tr>
-        <tr><td>충청</td><td>91.5</td><td>16.6%</td><td>+24.9</td></tr>
-        <tr><td>호남</td><td>64.4</td><td>11.7%</td><td>+23.8</td></tr>
-        <tr><td>강원</td><td>16.4</td><td>3.0%</td><td>+12.4</td></tr>
-      </tbody></table></div>
-      <p>EPSIS 시도별 2025년 판매량과 발전량을 권역으로 합산한 근사입니다. 발전·판매 차이에는 손실 등이 포함되고, 연간 수치는 시간대별 부족량과 다릅니다. 영남 전체의 수요를 부산의 수요로 간주하지 않습니다. <a href="https://epsis.kpx.or.kr/epsisnew/selectEksaAscAsaChart.do?menuId=060405">EPSIS 판매량</a> · <a href="https://epsis.kpx.or.kr/epsisnew/selectEkgeGepGbaChart.do?menuId=060104">EPSIS 발전량</a></p>
-      <h3>출력제어가 발생한 지역</h3>
-      <div class="table-wrap"><table class="method-table"><thead><tr><th>2025년 상반기</th><th>추정 출력제어량 MWh</th></tr></thead><tbody>
-        <tr><td>호남</td><td>78,539</td></tr><tr><td>영남</td><td>58,782</td></tr>
-        <tr><td>충청</td><td>16,758</td></tr><tr><td>영동</td><td>10,254</td></tr>
-        <tr><td>수도권</td><td>44</td></tr>
-      </tbody></table></div>
-      <p>산업통상자원부 자료의 원전·태양광·풍력·기타연료 제어량을 합산했습니다. 제주는 제외되며 영동은 강원 전체와 경계가 다릅니다. 출력제어량은 수급 불균형과 송전 제약이 함께 포함될 수 있어 수요지의 미충족량으로 사용하지 않습니다. <a href="https://www.motir.go.kr/attach/down/095a2dda9c864e1d90d751f7668a1117/61a63bb5d8d217cac1ed1ef6028dc0a9/9a9db098b587ee18b321c826f3707a49#page=4">산업통상자원부 2025년 9월 자료</a></p>
-      <p>출처 · <a href="https://sgi.korcham.net/Service/PublicData/appl/SgiDetail.asp?nKey=501&amp;pageno=1&amp;searchword=">대한상의 SGI 보고서 표 6</a> · <a href="https://www.kepco.co.kr/KEPCO_FILE/html/2025_06/story02.html">한전 2025 출력제어 사유</a> · <a href="https://www.hankyung.com/article/202610053316i">2026 수도권 송전망 보도</a> · <a href="https://www.energy.or.kr/energy_issue/mail_vol305/pdf/issue_408_01_all.pdf">에너지공단 2026.11 브리핑</a></p>
-      <h3>배분 조건</h3>
-      <p>수도권·부산은 유입 제약 이력이 있는 후보입니다. 충청과 강원은 수요측 제약 근거가 확인되지 않아 목적지에서 제외합니다. 부산도 시험계통에 감발 가능한 지역 화력이 없으면 배분하지 않습니다. 모든 활성 여부와 추가 허용량은 현재 계통 자료로 검증해야 합니다.</p>
-      <pre>대상 상한 = min(입력한 대체 수요 상한, 지역 부하, 지역 화력 감발 여지)
-비활성 또는 근거 없는 대상의 상한 = 0
-구간 변화 = Σ(구간 방향 × 선로 PTDF × 대상 대체 공급량)
-구간 변화 ≤ 입력한 방향별 추가 허용량
-선로별 |기준 조류 + 추가 조류| ≤ 허용 조류
-순편익 = 공급 가치 − 발전비 − 망 요금 − 추가 거리비 − 고정비</pre>
-      <p>구간은 자료의 모선 이름과 보고서 선로 이름을 대조해 연결합니다. 일치하지 않는 선로와 HVDC는 합계에서 빠집니다. 구간별 방향은 보고서에 명시된 유출·유입을 참고한 가정이며, 내부 구간의 방향은 가정입니다. 허용량은 기준 대비 증가량입니다. 실제 계통의 전압·고장 안정도 한계는 별도 확인이 필요합니다.</p>
-    </section>
-    <section class="panel results"><h2>값의 신뢰도 구분</h2>
-      <div class="method-legend"><span class="tag actual">자료값</span> CSV 또는 공개 통계에 기록된 값
-        <span class="tag estimate">추정값</span> 자료와 계산식으로 얻은 대용값
-        <span class="tag assumed">가정값</span> 시나리오와 모델 단순화</div>
-      <p>자료값의 출처가 공개되어 있어도 시험계통의 값은 현장 실측으로 검증되지 않았습니다. 공개 통계의 과거 값도 현재 운전 상태를 나타내지 않습니다.</p>
-      <div class="table-wrap"><table class="method-table"><thead><tr><th>항목</th><th>현재 적용 근거</th><th>구분</th></tr></thead><tbody>
-        <tr><td>모선·선로·변압기</td><td>제공 CSV의 좌표, 연결, R·X, 정격과 길이</td><td>자료값</td></tr>
-        <tr><td>주파수·기준 용량</td><td>주파수는 case.csv, 100 MVA는 GIST 논문 참고</td><td>자료값·가정값</td></tr>
-        <tr><td>기준 조류·추가 조류·손실</td><td>위상각, R·X, 선로 연결을 이용한 DC 근사</td><td>추정값</td></tr>
-        <tr><td>출력제어 잉여·지속 시간·혼잡 제한</td><td>화면에서 조절하는 시나리오</td><td>가정값</td></tr>
-        <tr><td>대체 공급 한도</td><td>선별 발전기 감발 여지, 지역 부하와 입력 상한의 최솟값</td><td>추정값</td></tr>
-        <tr><td>공급 가치·연료비·망 요금</td><td>과거 SMP·연료비·요금표를 시나리오 대용값으로 적용</td><td>자료값·추정값</td></tr>
-        <tr><td>추가 가치·변동 운영비·거리비·고정비</td><td>기본 0, 계약과 근거가 있을 때 입력</td><td>가정값</td></tr>
-      </tbody></table></div>
-    </section>
-    <section class="panel results"><h2>대체 공급 한도와 기준 초과</h2>
-      <p>모선별 부하와 운전 중 화력 후보의 현재 출력·최소출력을 사용합니다. 부산은 부산광역시 모선만 포함합니다. 이름으로 발전원을 분류하므로 오분류가 가능하며, 기동·램프·예비력은 반영하지 않습니다.</p>
-      <pre>화력 감발 여지 Dᵢ = max(0, 현재 출력 Pᵢ − 최소출력 Pminᵢ)
-지역 대체 상한 = min(지역 부하 합, 선별 화력의 Dᵢ 합, 사용자 입력 상한)
-주입 비중 = 호남 재생에너지 정격 여유 비중
-인출 비중 = 대상 지역 화력 감발 여지 비중
-허용 조류 = |F₀| + max(0, 정격 − |F₀|) × (1 − 제한율)
-기준 초과 선로 민감도 추가분 = 정격 × 허용률</pre>
-      <p>민감도 0%에서는 기준 초과 설비를 더 악화시키지 않습니다. 기준 조류는 시험계통 위상각과 임피던스에서 계산되어 정격을 초과할 수 있습니다. 2% 예시는 이러한 가정의 영향을 확인하는 용도이며 실제 운전 허용을 의미하지 않습니다.</p>
-    </section>
-    <section class="panel results"><h2>조류와 손실 계산</h2>
-      <p>기준 용량 S = 100 MVA를 가정합니다. 각도는 라디안으로 변환하고, 3권선 변압기는 쌍별 임피던스에서 별형 등가를 구성합니다. 직류 연결의 변화량은 0으로 둡니다.</p>
-      <pre>기준 조류 F₀,ᵢ = S × (θa − θb − 위상차) / (Xᵢ × 탭비)
-선로 계수 bᵢ = S / (Xᵢ × 탭비)
-B θ = ΔP  (각 AC 연결계통에 기준 모선 하나)
-PTDFᵢᵣ = bᵢ × (Δθa − Δθb)  (권역 r에 1 MW 거래)
-추가 조류 ΔFᵢ = Σᵣ PTDFᵢᵣ × 도달량ᵣ
-변경 조류 Fᵢ = F₀,ᵢ + ΔFᵢ
-추가 손실 ΔL = Σᵢ Rᵢ × (Fᵢ² − F₀,ᵢ²) / S</pre>
-      <p>기준 위상각은 bus.csv 값입니다. R은 pu 저항이며 손실은 MW입니다. 음의 손실 변화는 기존 조류가 줄어 손실이 감소한 경우입니다. 손실은 사후 보정하고 모선에 재주입하지 않습니다.</p>
-      <p>지도는 권역별 PTDF와 도달량의 곱으로 추가 조류를 분해합니다. 빨간색은 선택 권역 거래의 기여분이며 청록색은 나머지 권역 거래의 합입니다. 각 기여분은 서로 반대 방향일 수 있습니다. 기준 포함 총조류에서는 기준 조류와 추가 조류의 합을 함께 확인합니다. MW는 유효전력이며 실제 전류의 암페어 값은 계산하지 않습니다.</p>
-      <pre>3권선 별형 Xh = (Xhm + Xlh − Xml) / 2
-Xm = (Xhm + Xml − Xlh) / 2
-Xl = (Xlh + Xml − Xhm) / 2
-R도 같은 방식으로 변환합니다.</pre>
-      <pre>허용 조류 = |F₀| + max(0, 정격 − |F₀|) × (1 − 제한율 / 100)
-|Fᵢ| ≤ 허용 조류
-투입량 = Σ 도달량 + 추가 선로 손실 + 추가 변압기 손실
-최종 미활용량 = 입력 잉여전력 − 투입량</pre>
-      <p>정격 MVA를 역률 1의 MW 한도로 근사합니다. 기존 과부하는 절댓값이 증가하지 않도록 제한합니다. 이 값은 실제 운전 가능 한도를 보장하지 않습니다.</p>
-    </section>
-    <section class="panel results"><h2>경제성 및 배분</h2>
-      <pre>공급 가치 = Σ(권역 도달 MW × 시간 h × 1,000 × 가치 원/kWh)
-발전비 = 투입 MW × 시간 h × 1,000 × (연료비 + 변동 운영비)
-망 요금 = (투입 MW × 발전측 단가 + Σ 도달 MW × 수요측 단가) × h × 1,000
-추가 거리비 = Σ(|ΔFᵢ| × 길이 km / 100) × 거리 단가 × h × 1,000
-순편익 = 공급 가치 − 발전비 − 망 요금 − 추가 거리비 − 고정비</pre>
-      <p>선택한 SMP 또는 회피 연료비를 모든 수요 권역에 적용합니다. 별도 수도권 추가 가치는 선택 적용합니다. 회피 연료비는 전체 회피 비용의 일부를 대용합니다. 망 요금은 계약 사례이며 사회적 비용 분석에서는 이전지출일 수 있습니다.</p>
-      <p>활성 수요측 후보의 배분 비율을 격자로 탐색하고 최선 주변을 세분화합니다. 각 배분에서 선로 한도와 투입 한도를 확인하고 순편익을 비교합니다. 무전송 순편익은 0원입니다. 전역 최적해는 보장하지 않습니다.</p>
-      <pre>최대화 대상 = 순편익
-제약 0 ≤ 도달량ᵣ ≤ 권역 한도ᵣ
-Σ 도달량 + Δ손실 ≤ min(잉여전력, 호남 정격 여유)
-각 선로·변압기 |Fᵢ| ≤ 허용 조류
-권역 비중 합계 = 1
-초기 비중 격자 1/10, 주변 간격 0.025 · 0.008 · 0.0025</pre>
-      <p>비중을 고정하면 추가 조류는 전달 규모에 비례하고 손실 변화는 일차항과 이차항으로 계산됩니다. 각 비중에서 허용 규모와 순편익을 비교합니다. 발전비와 수요 가치는 권역별 발전기를 개별 급전해 구한 비용함수가 아니라 선택한 단가를 사용합니다.</p>
-      <div id="method-current" class="notice">계통 파일을 열면 현재 입력값과 계산 결과가 표시됩니다.</div>
-    </section>
-    <section class="panel results"><h2>경제성 기본값과 대안</h2>
-      <div class="table-wrap"><table class="method-table"><thead><tr><th>항목</th><th>값과 해석</th><th>구분</th></tr></thead><tbody>
-        <tr><td>육지 SMP</td><td>4시 87.26, 연평균 112.73, 16시 123.65, 11시 126.12원/kWh. 2025년 통계의 시간대 평균을 가치 대용으로 사용합니다.</td><td>자료값 → 추정값</td></tr>
-        <tr><td>수도권 추가 가치</td><td>기본 0원/kWh. 별도 희소가치 자료가 있을 때 선택합니다. 시간대 SMP는 수도권 고유 가격을 나타내지 않습니다.</td><td>가정값</td></tr>
-        <tr><td>회피 연료비</td><td>유연탄 66.89, LNG 120.57원/kWh. 2025년 9월 연료비를 대체 가치로 사용합니다.</td><td>자료값 → 추정값</td></tr>
-        <tr><td>발전 연료비</td><td>태양광·풍력 0, 원자력 6.40, 유연탄 66.89, LNG 120.57원/kWh. 화력·원전은 2025년 9월 자료입니다.</td><td>자료값·추정값</td></tr>
-        <tr><td>망 사용량 요금</td><td>비수도권 발전 1.92, 수도권 수요 2.44, 기타 수요 1.42원/kWh. 한전 요금표 사례를 적용하며 계약별 확인이 필요합니다.</td><td>자료값 → 추정값</td></tr>
-        <tr><td>변동 운영비·거리비·고정비</td><td>기본 0. 추가 비용이 확인되면 직접 입력합니다. 망 요금의 기본요금은 계약전력과 월별 조건을 확인해 반영합니다.</td><td>가정값</td></tr>
-        <tr><td>시나리오 설정</td><td>잉여 2,500 MW, 지속 4시간, 잔여 여유용량 제한 20%, 기준 초과 허용률 0%가 초기 설정입니다.</td><td>가정값</td></tr>
-      </tbody></table></div>
-    </section>
-    <section class="panel sources"><h2>자료와 추정 근거</h2>
-      <div class="source-list">
-        <p><b>계통 자료</b> · 제공된 bus, line, trafo2w, trafo3w, gen, load, case CSV. <a href="https://psl.gist.ac.kr/prog/bbsArticle/BBSMSTR_000000012527/list.do" target="_blank" rel="noopener">GIST 자료 목록</a> · <a href="https://arxiv.org/abs/2606.12791" target="_blank" rel="noopener">GIST 시험계통 논문</a></p>
-        <p><b>감발 제약</b> · <a href="https://docs.pypsa.org/v1.1.0/user-guide/optimization/capacity-limits/" target="_blank" rel="noopener">PyPSA 용량 제한</a>과 <a href="https://www.nrel.gov/docs/fy11osti/47078.pdf#page=88" target="_blank" rel="noopener">NREL 운전계획 연구</a>의 최소출력·램프 제약을 참고했습니다. 현재 모델에는 램프 자료가 없습니다.</p>
-        <p><b>국내 운영 제약</b> · <a href="https://marketrule.kpx.or.kr/lmxsrv/law/joHistoryContent.do?DATE_END=20231230&amp;DATE_START=20210501&amp;SEQ=2&amp;SEQ_CONTENTS=7335" target="_blank" rel="noopener">전력시장운영규칙 용어</a>의 최소출력·예비력 개념을 참고했습니다.</p>
-        <p><b>가격과 연료비</b> · <a href="https://new.kpx.or.kr/boardDownload.es?bid=0089&amp;list_no=77105&amp;seq=3#page=49" target="_blank" rel="noopener">2025 전력시장 통계</a> · <a href="https://kind.krx.co.kr/external/2025/11/24/000522/20251124001355/10002.htm" target="_blank" rel="noopener">2025년 9월 연료비 표</a></p>
-        <p><b>망 요금</b> · <a href="https://cyber.kepco.co.kr/ckepco/front/jsp/CO/H/htmlView/COHAHP00901.jsp" target="_blank" rel="noopener">한전 송전요금표</a> · <a href="https://journal.keei.re.kr/articles/xml/7Ayk/" target="_blank" rel="noopener">에너지경제연구 표 1</a></p>
-        <p><b>지역 수급 맥락</b> · <a href="https://epsis.kpx.or.kr/epsisnew/selectEkgeGepGbaChart.do?menuId=060" target="_blank" rel="noopener">EPSIS 지역별 발전·판매 통계</a>. 연간 전력량은 시간별 감발 가능량 산정에 직접 사용하지 않았습니다.</p>
-      </div>
-      <p>전압·무효전력, 고장 시 제약, 발전기 기동·정지, 실제 계약과 시간별 운전자료는 검증하지 않습니다. 결과는 연구용 시나리오 비교에 사용하세요.</p>
-    </section>
-  </main>
-  <footer>Grid Flow Lab · 오프라인 시험계통 분석</footer>
-  <script src="./network-data.js"></script>
-  <script type="module" src="./network-app.js"></script>
+  <footer>Virtual Grid Lab · 가상 설계 및 연구용 근사 모델</footer>
+  <script type="module" src="./app.js"></script>
 </body>
 </html>
-

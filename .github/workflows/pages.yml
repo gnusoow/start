@@ -1,7 +1,5 @@
-name: Publish Grid Flow Lab
+name: Publish Virtual Grid Lab
 on:
-  push:
-    branches: [grid-flow-lab]
   workflow_dispatch:
 permissions:
   contents: read
@@ -19,15 +17,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
-        with:
-          enablement: true
       - name: Prepare website
         run: |
           mkdir -p _site
-          cp index.html network.css network-app.js network-data.js network-engine.js network-congestion.js network-economics.js network-flow-view.js network-priority.js network-flex.js land.js _site/
+          cp index.html app.js model.js solver.js style.css grid-flow-lab-qr.svg _site/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
       - id: deployment
         uses: actions/deploy-pages@v4
-
